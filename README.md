@@ -24,6 +24,25 @@ Surge、Loon、Quantumult X、Stash、Shadowrocket 通用：把 Siri 的通用�
 Grok、ChatGPT、Gemini、Claude、DeepSeek，以及 Responses、Claude 格式的中转可以打开联网搜索，回答附来源卡片。
 Gemini、ChatGPT、Grok 和 SenseNova 可以基于你发来的照片或刚画的图改图。
 
+## SenseNova（商汤日日新）
+
+在设置面板的「模型」页把服务商选成 SenseNova，填 `SenseNovaKey`（在 [平台控制台](https://platform.sensenova.cn) 创建），模型留空就是 `sensenova-6.8-flash-lite`。接口走官方的 OpenAI 兼容地址 `https://token.sensenova.cn/v1`，几个模型共用一把密钥。
+
+| 模型（`SenseNovaModel`） | 识图 | 思考档位 |
+| --- | --- | --- |
+| `sensenova-6.9-flash` | 可以 | 关 / low / high / max |
+| `sensenova-6.8-flash-lite`（默认） | 可以 | 关 / low / medium / high / max |
+| `deepseek-flash` | 可以 | 关 / low / high / max |
+| `glm-5.3` | 不行 | low / high / max（思考关不掉） |
+| `kimi-k3` | 可以（只收 Base64 图片，脚本发的就是） | 关 / low / medium / high / max |
+| `sensenova-u1.6-lite` | 画图专用，不能对话 | 绘图接口没有思考档位 |
+
+画图和改图：把「画图服务商」也选成 SenseNova，「画图模型」填 `sensenova-u1.6-lite`（u 和 1.6 之间没有横线，留空也是它）。文生图默认出 1024×1024 的 JPEG、不加官方水印；发照片或刚画好的图可以继续改。画图比对话慢，把「最多等多少秒」（`Timeout`）调到 90 以上。
+
+联网搜索：SenseNova 没有搜索接口，打开「联网搜索」对它不生效。
+
+Quantumult X 注意：QX 的脚本请求默认只等 10 秒，官方没有 `timeout` 参数、也没办法调大，画图通常会被中途断开。QX 上建议只用对话，画图换 Surge / Loon；面板里的「最多等多少秒」在 Surge / Loon / Stash 上生效，QX 上不保证。
+
 ## 打开方法
 
 装好并开启 MITM 后，打开 iOS 设置 → 千问 → 反馈与申诉，浏览器会直接打开设置面板。

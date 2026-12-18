@@ -24,6 +24,25 @@ Supports Grok, Claude, GPT, Gemini, DeepSeek, SenseNova, plus OpenAI-compatible 
 Grok, ChatGPT, Gemini, Claude, DeepSeek, and relays in Responses or Claude format can enable web search, with source cards attached to answers.
 Gemini, ChatGPT, Grok, and SenseNova can edit the photos you send or the image you just drew.
 
+## SenseNova
+
+In the settings panel's "Models" page, choose SenseNova as the provider, fill in `SenseNovaKey` (create one in the [platform console](https://platform.sensenova.cn)), and leave the model empty to use `sensenova-6.8-flash-lite`. It calls the official OpenAI-compatible endpoint `https://token.sensenova.cn/v1`, and the models share one key.
+
+| Model (`SenseNovaModel`) | Vision | Thinking levels |
+| --- | --- | --- |
+| `sensenova-6.9-flash` | Yes | off / low / high / max |
+| `sensenova-6.8-flash-lite` (default) | Yes | off / low / medium / high / max |
+| `deepseek-flash` | Yes | off / low / high / max |
+| `glm-5.3` | No | low / high / max (cannot be turned off) |
+| `kimi-k3` | Yes (Base64 images only, which is what the script sends) | off / low / medium / high / max |
+| `sensenova-u1.6-lite` | Image generation only, not for chat | The image API has no thinking level |
+
+Image generation and editing: also set the image provider to SenseNova and put `sensenova-u1.6-lite` in the image model field (no dash between `u` and `1.6`; leaving it empty uses the same model). Text-to-image returns a 1024×1024 JPEG without the official watermark, and you can keep editing photos you send or images you just drew. Drawing is slower than chat, so set "how many seconds to wait at most" (`Timeout`) to 90 or more.
+
+Web search: SenseNova has no search API, so enabling web search has no effect on it.
+
+Quantumult X note: QX script requests default to only 10 seconds, and there is no official `timeout` parameter or way to increase it, so image generation is usually cut off. On QX, use chat only and switch to Surge / Loon for drawing; the panel's "how many seconds to wait at most" works on Surge / Loon / Stash, but not reliably on QX.
+
 ## Opening the Settings Panel
 
 After installing and enabling MITM, go to iOS Settings → Qwen → Feedback & Complaints, and the browser will open the settings panel directly.
