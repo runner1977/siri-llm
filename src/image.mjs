@@ -191,12 +191,20 @@ async function downloadImage(url, { timeout, policy }) {
  */
 async function requestImage(image, prompt, { timeout, policy, images = [] }) {
 	const request = buildImageRequest(image, prompt, images);
+	const started = Date.now();
 	let response;
 	try {
 		response = await fetchWithRetry({ ...request, method: "POST", timeout, ...(policy && { policy }) });
 	} catch (error) {
 		const reason = failureText(error);
-		if (TIMEOUT_ERROR.test(reason)) throw new UpstreamError(`画图服务在 ${timeout} 秒内没有返回（模型 ${image.model}）。画图比对话慢，可以在设置面板把「最多等多少秒」调大（最大 110）；Quantumult X 的请求时限可能更短，必要时改用 Surge 或 Loon。`);
+		if (TIMEOUT_ERROR.test(reason)) {
+			const waited = Math.max(1, Math.round((Date.now() - started) / 1000));
+			const advice =
+				waited < timeout - 2
+					? "断开得比设定的上限早得多，多半是 Quantumult X 默认只等 10 秒（官方说明，没有写着怎么调大）。画图在 QX 上通常跑不完，可以改用 Surge 或 Loon。"
+					: "画图比对话慢，可以在设置面板把「最多等多少秒」调大（最大 110）；调大还是断开，可以改用 Surge 或 Loon。";
+			throw new UpstreamError(`画图服务等了 ${waited} 秒就被断开（模型 ${image.model}，上限 ${timeout} 秒）。${advice}`);
+		}
 		throw new UpstreamError(`连不上画图服务：${reason}`);
 	}
 	return parseImageResponse(response.status, typeof response.body === "string" ? response.body : "", headerOf(response.headers, "content-type"));

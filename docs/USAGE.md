@@ -124,7 +124,7 @@ security dump-trust-settings -d
 | Kimi K3 | `kimi-k3` | 是 | 是（只收 Base64） | none / low / medium / high / max | 回答长度字段是 `max_completion_tokens` |
 | SenseNova U1.6 Lite | `sensenova-u1.6-lite` | 否（画图用） | — | — | 图片生成与编辑 |
 
-- **画图**：`ImageProvider` 填 `sensenova`，`ImageModel` 留空就是 `sensenova-u1.6-lite`（u 和 `1.6` 之间没有横线，写成 `sensenova-u-1.6-lite` 会直接提示改名）。文生图走 `/images/generations`，默认出 2048×2048 的 JPEG、不加官方水印——官方的 `auto` 可能出 4K，Siri 等不了；带参考图改图走 JSON 版的 `/images/edits`（最多 4 张，和 Gemini / ChatGPT / Grok 一样能连续改图），改图不带尺寸，按主图自动适配。画图比对话慢，建议把 `Timeout` 调到 90 以上。
+- **画图**：`ImageProvider` 填 `sensenova`，`ImageModel` 留空就是 `sensenova-u1.6-lite`（u 和 `1.6` 之间没有横线，写成 `sensenova-u-1.6-lite` 会直接提示改名）。文生图走 `/images/generations`，默认出 1024×1024 的 JPEG、不加官方水印，并显式关掉官方的提示词润色（`prompt_extend`）和文字自修正（`self_correction`）——官方的 `auto` 可能出 4K，再加上这两步优化，Siri 等不了。带参考图改图走 JSON 版的 `/images/edits`（最多 4 张，和 Gemini / ChatGPT / Grok 一样能连续改图），改图不带尺寸，按主图自动适配。画图比对话慢，建议把 `Timeout` 调到 90 以上。
 - **默认关思考**（GLM-5.3 关不了，只能降到 `low`）：Siri 要等完整回答，这些模型默认开着思考（Kimi K3、GLM-5.3 默认还是 `max`），非流式下容易超过 `Timeout`。要更深的推理，在设置面板的「思考强度」里选档位，或在 `ThinkingLevel` 里填。
 - **没有联网搜索**：平台没有搜索接口，Responses 兼容端点也明确不支持 `web_search`，`WebSearch` 对 SenseNova 不生效。
 - **没有余额接口**：账号名只显示模型名，余额那一行不会出现。
@@ -411,7 +411,7 @@ iOS 的写作工具里的「撰写」也用千问。它和 Siri 发到同一个�
 - **真机上验证过文字回答**（iOS 27.3 的 Siri 能正常显示，Surge 和 Loon 都试过）。续聊和 Gemini 画图的写法由 [@Rabbit-Spec](https://github.com/Rabbit-Spec) 在 iOS 和 Mac 上测试过。画图和设置页账号名由 [@find-deer-by-dust](https://github.com/find-deer-by-dust) 在 Shadowrocket 上试过，正常。
 - **Quantumult X、Stash 的脚本没有在真机上用过。** Quantumult X 的远程重写导入由 [@macdaox](https://github.com/macdaox) 在真机上试过，正常；配置文件的写法对照各家官方文档，脚本在模拟的运行环境里跑过。没验证的有：Quantumult X 的「原样放行」和存大图、Stash 磁贴点一下跳到面板、Stash 的覆写参数（表单显示，以及脚本的 `argument` 里 `${args.名称|json}` 能不能被代入：官方文档只给了定时脚本的例子）。
 - **Shadowrocket 没有官方的模块文档。** 写法依据官方更新日志（WebView 引擎自 2.2.78 起支持）和 [@lijedi](https://github.com/lijedi) 在真机上跑通的配置。[@find-deer-by-dust](https://github.com/find-deer-by-dust) 在 2.2.93、iOS 27.3 上实测：Siri 对话、写作工具、视觉智能、设置页账号名、画图、自定义提示词都被接管，DeepSeek 的余额和联网搜索正常。画图要脚本提前返回二进制响应，更新日志里这项修复在 2.2.83 测试版，更早的版本可能不对。`Policy` 没验证过：util 把它写成 `X-Surge-Proxy` 请求头，小火箭认不认没查到。
-- **Quantumult X 上，模型最好在 10 秒内答完。** 官方示例配置写明，脚本发请求（`$task.fetch`）默认 10 秒超时，没有写怎么调大，所以把 `Timeout` 调大不一定有用。这一条依据官方说明，没有在真机上量过。答得慢的模型和画图可能被中途断开，提示「画图服务在 N 秒内没有返回」或「连不上模型服务」；请选响应快的模型、把 `Timeout` 调到 90 以上，画图也可以改用 Surge / Loon。
+- **Quantumult X 上，模型最好在 10 秒内答完。** 官方示例配置写明，脚本发请求（`$task.fetch`）默认 10 秒超时，没有写怎么调大，所以把 `Timeout` 调大不一定有用。这一条依据官方说明，没有在真机上量过。答得慢的模型和画图可能被中途断开，提示「画图服务等了 N 秒就被断开」或「连不上模型服务」；错误里会写等了几秒——明显不到上限就断开，就是 QX 的时限。QX 上画图通常跑不完，建议改用 Surge / Loon；只用对话的话，选响应快的模型、把「回答长度上限」调低。
 - **创作还没有在真机上用过。** 请求格式和响应格式都对照了真实抓包（响应有自动测试和样本对照），但输出格式靠提示词约定，不是接口的 JSON 模式，不同模型遵守得不一样；没遵守时退回默认的三条建议。
 - **视觉智能在 iOS 27.3 的真机上用过**，首次识图和追问都能显示。请求格式和响应格式对照了真实抓包（响应有自动测试对照）；追问带上照片是照抓包改的，还没有在真机上再试。能不能识图取决于你选的模型；真实响应里的「来源」标注事件没有模拟。
 - **写作工具里只适配了「撰写」。** 校对、改写、总结等功能的请求格式还没抓过：如果它们也走这个地址、`content_property` 也是 `body`，会被当成「撰写」处理（把选中的文字当成要求来写）；格式不同的，会按 Siri 对话处理。要适配，把请求和响应抓给我。`RequestUserInfoTool`（让用户补充信息的客户端工具）没有支持，信息不够时模型会用【】占位。

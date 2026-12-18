@@ -210,9 +210,12 @@ test("generateImage：下载失败、上游报错、连不上、返回空图片�
 	await assert.rejects(generateImage(imageCfg("http://127.0.0.1:1/v1"), "p", { timeout: 5 }), /连不上画图服务/);
 });
 
-test("generateImage：请求超时（Quantumult X 回的就是 timeout）时，说明等了多久、用的哪个模型", async t => {
+test("generateImage：请求超时（Quantumult X 回的就是 timeout）时，说明等了几秒、用的哪个模型，并指出是不是提前断开", async t => {
 	stubHttp(t, "post", (options, callback) => callback("timeout"));
-	await assert.rejects(generateImage({ ...imageCfg("https://token.sensenova.cn/v1"), model: "sensenova-u1.6-lite" }, "p", { timeout: 60 }), /画图服务在 60 秒内没有返回（模型 sensenova-u1\.6-lite）/);
+	await assert.rejects(
+		generateImage({ ...imageCfg("https://token.sensenova.cn/v1"), model: "sensenova-u1.6-lite" }, "p", { timeout: 60 }),
+		/画图服务等了 1 秒就被断开（模型 sensenova-u1\.6-lite，上限 60 秒）。断开得比设定的上限早得多，多半是 Quantumult X 默认只等 10 秒/,
+	);
 });
 
 test("publishImage：存进本地存储，地址在千问图片的主机名下，尺寸来自图片本身", () => {
@@ -375,7 +378,7 @@ test("buildImageRequest（改图）：Gemini 带 inlineData，OpenAI / Grok / Se
 	]);
 	assert.ok(!("image" in JSON.parse(grokMany.body)));
 
-	const senseExtra = { size: "2048x2048", response_format: "b64_json", output_format: "jpeg", watermark: false };
+	const senseExtra = { size: "1024x1024", prompt_extend: false, self_correction: false, response_format: "b64_json", output_format: "jpeg", watermark: false };
 	const sense = buildImageRequest({ baseURL: "https://token.sensenova.cn/v1", key: "sk-sn", model: "sensenova-u1.6-lite", extra: senseExtra }, "换成冰川背景", [photo1, photo2]);
 	assert.equal(sense.url, "https://token.sensenova.cn/v1/images/edits");
 	assert.equal(sense.headers.Authorization, "Bearer sk-sn");
@@ -385,6 +388,8 @@ test("buildImageRequest（改图）：Gemini 带 inlineData，OpenAI / Grok / Se
 			model: "sensenova-u1.6-lite",
 			prompt: "换成冰川背景",
 			images: [{ image_url: "data:image/jpeg;base64,QUJD" }, { image_url: "data:image/png;base64,REVG" }],
+			prompt_extend: false,
+			self_correction: false,
 			response_format: "b64_json",
 			output_format: "jpeg",
 			watermark: false,
@@ -396,7 +401,7 @@ test("buildImageRequest（改图）：Gemini 带 inlineData，OpenAI / Grok / Se
 		prompt: "画一只企鹅",
 		...senseExtra,
 	});
-	assert.equal(senseExtra.size, "2048x2048", "构造改图请求不能改坏原来的 extra");
+	assert.equal(senseExtra.size, "1024x1024", "构造改图请求不能改坏原来的 extra");
 
 	for (const baseURL of ["https://relay.example.com/v1", "https://api.openai.com.evil.test/v1", "https://api.x.ai.evil.test/v1", "https://token.sensenova.cn.evil.test/v1", "http://api.openai.com/v1"]) {
 		assert.throws(() => buildImageRequest(imageCfg(baseURL), "edit", [photo1]), /当前绘图服务商不支持改图/, baseURL);

@@ -116,9 +116,10 @@ export const PROVIDERS = {
 		// 平台没有提供联网搜索接口（Responses 兼容端点也明确不支持 web_search），打开 WebSearch 也不生效
 		site: "https://platform.sensenova.cn",
 		// 图片创作和编辑是独立接口：/images/generations 和 JSON 版的 /images/edits。
-		// 文生图固定 2K 方图（默认的 auto 可能出 4K，慢很多，Siri 等不及），JPEG 小一些，也不要官方水印；
-		// 改图按主图尺寸自动适配，buildImageRequest 会把 size 去掉
-		image: { model: "sensenova-u1.6-lite", body: () => ({ size: "2048x2048", response_format: "b64_json", output_format: "jpeg", watermark: false }) },
+		// 文生图用 1K 方图，并显式关掉提示词润色和自修正：官方默认的 auto 可能出 4K，
+		// 加上这两个优化会明显变慢，Siri 等不了（Quantumult X 的请求默认只等 10 秒）；
+		// JPEG、b64_json 让响应小一些，也不要官方水印；改图按主图尺寸自动适配，buildImageRequest 会把 size 去掉
+		image: { model: "sensenova-u1.6-lite", body: () => ({ size: "1024x1024", prompt_extend: false, self_correction: false, response_format: "b64_json", output_format: "jpeg", watermark: false }) },
 	},
 	// 地址、格式、模型名都由用户在模块参数里填
 	relay: { label: "中转", arg: "Relay", format: "openai", baseURL: "", model: "", vision: true, site: "", image: { model: "" }, thirdParty: true },

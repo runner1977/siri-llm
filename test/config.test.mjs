@@ -257,8 +257,8 @@ test("画图配置：留空就是不画；各家的默认模型和额外参数�
 	const sense = resolveConfig({ ...chat, SenseNovaKey: "sk-sn", ImageProvider: "sensenova" }).image;
 	assert.deepEqual(
 		[sense.ok, sense.baseURL, sense.key, sense.model, sense.extra],
-		[true, "https://token.sensenova.cn/v1", "sk-sn", "sensenova-u1.6-lite", { size: "2048x2048", response_format: "b64_json", output_format: "jpeg", watermark: false }],
-		"SenseNova 用 u1.6-lite 画图，默认出 2K JPEG、不要水印",
+		[true, "https://token.sensenova.cn/v1", "sk-sn", "sensenova-u1.6-lite", { size: "1024x1024", prompt_extend: false, self_correction: false, response_format: "b64_json", output_format: "jpeg", watermark: false }],
+		"SenseNova 用 u1.6-lite 画图，1K JPEG、关掉润色和自修正、不要水印",
 	);
 	assert.equal(resolveConfig({ ...chat, ImageProvider: "sensenova" }).image.ok, false, "画图也要 SenseNovaKey");
 });
