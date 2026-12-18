@@ -115,8 +115,10 @@ export const PROVIDERS = {
 		maxTokensField: model => (/^kimi-/i.test(model) ? "max_completion_tokens" : "max_tokens"),
 		// 平台没有提供联网搜索接口（Responses 兼容端点也明确不支持 web_search），打开 WebSearch 也不生效
 		site: "https://platform.sensenova.cn",
-		// 图片创作和编辑是独立接口：/images/generations 和 JSON 版的 /images/edits；JPEG 小一些，也去掉官方水印
-		image: { model: "sensenova-u1.6-lite", body: () => ({ output_format: "jpeg", watermark: false }) },
+		// 图片创作和编辑是独立接口：/images/generations 和 JSON 版的 /images/edits。
+		// 文生图固定 2K 方图（默认的 auto 可能出 4K，慢很多，Siri 等不及），JPEG 小一些，也不要官方水印；
+		// 改图按主图尺寸自动适配，buildImageRequest 会把 size 去掉
+		image: { model: "sensenova-u1.6-lite", body: () => ({ size: "2048x2048", response_format: "b64_json", output_format: "jpeg", watermark: false }) },
 	},
 	// 地址、格式、模型名都由用户在模块参数里填
 	relay: { label: "中转", arg: "Relay", format: "openai", baseURL: "", model: "", vision: true, site: "", image: { model: "" }, thirdParty: true },

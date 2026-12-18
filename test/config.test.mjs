@@ -257,10 +257,16 @@ test("画图配置：留空就是不画；各家的默认模型和额外参数�
 	const sense = resolveConfig({ ...chat, SenseNovaKey: "sk-sn", ImageProvider: "sensenova" }).image;
 	assert.deepEqual(
 		[sense.ok, sense.baseURL, sense.key, sense.model, sense.extra],
-		[true, "https://token.sensenova.cn/v1", "sk-sn", "sensenova-u1.6-lite", { output_format: "jpeg", watermark: false }],
-		"SenseNova 用 u1.6-lite 画图，默认出 JPEG 并去掉水印",
+		[true, "https://token.sensenova.cn/v1", "sk-sn", "sensenova-u1.6-lite", { size: "2048x2048", response_format: "b64_json", output_format: "jpeg", watermark: false }],
+		"SenseNova 用 u1.6-lite 画图，默认出 2K JPEG、不要水印",
 	);
 	assert.equal(resolveConfig({ ...chat, ImageProvider: "sensenova" }).image.ok, false, "画图也要 SenseNovaKey");
+});
+
+test("画图配置：SenseNova 的绘图模型名写错（u 和版本号之间多一个横线）时，直接说该改成什么", () => {
+	const image = resolveConfig({ GrokKey: "g", SenseNovaKey: "sk-sn", ImageProvider: "sensenova", ImageModel: "sensenova-u-1.6-lite" }).image;
+	assert.equal(image.ok, false);
+	assert.match(image.error, /sensenova-u1\.6-lite/);
 });
 
 test("画图配置：Imagen 已从 Gemini API 下线，配了就直说该换什么；地址不是 Google 的不拦", () => {

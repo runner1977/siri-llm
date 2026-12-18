@@ -11,6 +11,9 @@ export const MAX_IMAGE_BYTES = (MAX_CHUNKS * CHUNK_CHARS * 3) / 4;
 /** 改图时最多带上几张参考照片，避免单次请求体过大 */
 export const MAX_EDIT_IMAGES = 4;
 
+/** 请求超时一类的错误（Surge 是「请求超时」，Quantumult X 是 timeout）：单独说明是等太久了，而不是连不上。正则里的中文要写成转义，见 DEVELOPMENT.md */
+const TIMEOUT_ERROR = /timeout|timed?\s*out|\u8d85\u65f6/i;
+
 /** 字节数 → 一位小数的 MB（向上取，免得「9.0 MB 超过了 9.0 MB」） */
 const megabytes = size => (Math.ceil(size / 1e5) / 10).toFixed(1);
 const dataUrl = ({ mime, data }) => `data:${mime};base64,${data}`;
@@ -80,10 +83,13 @@ export function buildImageRequest(image, prompt, images = []) {
 	const auth = mergeHeaders({ ...headers, ...(image.key && { Authorization: `Bearer ${image.key}` }) }, image.headers);
 	if (images.length > 0) {
 		if (isOpenAIURL(image.baseURL) || isSenseNovaURL(image.baseURL)) {
+			// SenseNova 改图按主图尺寸自动适配（size: auto），不要带文生图用的固定尺寸
+			const extra = { ...image.extra };
+			if (isSenseNovaURL(image.baseURL)) delete extra.size;
 			return {
 				url: endpoint(root, "/images/edits"),
 				headers: auth,
-				body: JSON.stringify({ model: image.model, prompt, images: images.map(img => ({ image_url: dataUrl(img) })), ...image.extra }),
+				body: JSON.stringify({ model: image.model, prompt, images: images.map(img => ({ image_url: dataUrl(img) })), ...extra }),
 			};
 		}
 		if (isXAIURL(image.baseURL)) {
@@ -189,7 +195,9 @@ async function requestImage(image, prompt, { timeout, policy, images = [] }) {
 	try {
 		response = await fetchWithRetry({ ...request, method: "POST", timeout, ...(policy && { policy }) });
 	} catch (error) {
-		throw new UpstreamError(`连不上画图服务：${failureText(error)}`);
+		const reason = failureText(error);
+		if (TIMEOUT_ERROR.test(reason)) throw new UpstreamError(`画图服务在 ${timeout} 秒内没有返回（模型 ${image.model}）。画图比对话慢，可以在设置面板把「最多等多少秒」调大（最大 110）；Quantumult X 的请求时限可能更短，必要时改用 Surge 或 Loon。`);
+		throw new UpstreamError(`连不上画图服务：${reason}`);
 	}
 	return parseImageResponse(response.status, typeof response.body === "string" ? response.body : "", headerOf(response.headers, "content-type"));
 }

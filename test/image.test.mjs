@@ -210,6 +210,11 @@ test("generateImage：下载失败、上游报错、连不上、返回空图片�
 	await assert.rejects(generateImage(imageCfg("http://127.0.0.1:1/v1"), "p", { timeout: 5 }), /连不上画图服务/);
 });
 
+test("generateImage：请求超时（Quantumult X 回的就是 timeout）时，说明等了多久、用的哪个模型", async t => {
+	stubHttp(t, "post", (options, callback) => callback("timeout"));
+	await assert.rejects(generateImage({ ...imageCfg("https://token.sensenova.cn/v1"), model: "sensenova-u1.6-lite" }, "p", { timeout: 60 }), /画图服务在 60 秒内没有返回（模型 sensenova-u1\.6-lite）/);
+});
+
 test("publishImage：存进本地存储，地址在千问图片的主机名下，尺寸来自图片本身", () => {
 	surge.reset();
 	const png = publishImage(fakePng(800, 600));
@@ -370,16 +375,28 @@ test("buildImageRequest（改图）：Gemini 带 inlineData，OpenAI / Grok / Se
 	]);
 	assert.ok(!("image" in JSON.parse(grokMany.body)));
 
-	const sense = buildImageRequest({ baseURL: "https://token.sensenova.cn/v1", key: "sk-sn", model: "sensenova-u1.6-lite", extra: { output_format: "jpeg", watermark: false } }, "换成冰川背景", [photo1, photo2]);
+	const senseExtra = { size: "2048x2048", response_format: "b64_json", output_format: "jpeg", watermark: false };
+	const sense = buildImageRequest({ baseURL: "https://token.sensenova.cn/v1", key: "sk-sn", model: "sensenova-u1.6-lite", extra: senseExtra }, "换成冰川背景", [photo1, photo2]);
 	assert.equal(sense.url, "https://token.sensenova.cn/v1/images/edits");
 	assert.equal(sense.headers.Authorization, "Bearer sk-sn");
-	assert.deepEqual(JSON.parse(sense.body), {
+	assert.deepEqual(
+		JSON.parse(sense.body),
+		{
+			model: "sensenova-u1.6-lite",
+			prompt: "换成冰川背景",
+			images: [{ image_url: "data:image/jpeg;base64,QUJD" }, { image_url: "data:image/png;base64,REVG" }],
+			response_format: "b64_json",
+			output_format: "jpeg",
+			watermark: false,
+		},
+		"改图不带 size，让上游按主图尺寸自动适配",
+	);
+	assert.deepEqual(JSON.parse(buildImageRequest({ baseURL: "https://token.sensenova.cn/v1", key: "sk-sn", model: "sensenova-u1.6-lite", extra: senseExtra }, "画一只企鹅").body), {
 		model: "sensenova-u1.6-lite",
-		prompt: "换成冰川背景",
-		images: [{ image_url: "data:image/jpeg;base64,QUJD" }, { image_url: "data:image/png;base64,REVG" }],
-		output_format: "jpeg",
-		watermark: false,
+		prompt: "画一只企鹅",
+		...senseExtra,
 	});
+	assert.equal(senseExtra.size, "2048x2048", "构造改图请求不能改坏原来的 extra");
 
 	for (const baseURL of ["https://relay.example.com/v1", "https://api.openai.com.evil.test/v1", "https://api.x.ai.evil.test/v1", "https://token.sensenova.cn.evil.test/v1", "http://api.openai.com/v1"]) {
 		assert.throws(() => buildImageRequest(imageCfg(baseURL), "edit", [photo1]), /当前绘图服务商不支持改图/, baseURL);

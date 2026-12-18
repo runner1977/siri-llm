@@ -3,7 +3,7 @@ import { customProviderId, parseProviderId, readCustom, resolveCustom } from "./
 import { DEFAULT_VISION_PROMPT } from "./vision.mjs";
 import { DEFAULT_PROVIDER, PROVIDERS, resolveProviderName, resolveServerTools } from "./providers.mjs";
 import { buildChatThinkingBody, buildImageThinkingExtra, findThinkingEntry } from "./thinking.mjs";
-import { isGeminiURL, normalizeRelayURL } from "./urls.mjs";
+import { isGeminiURL, isSenseNovaURL, normalizeRelayURL } from "./urls.mjs";
 
 export { normalizeRelayURL };
 
@@ -92,6 +92,9 @@ export const IMAGE_PROVIDERS = Object.keys(PROVIDERS).filter(name => PROVIDERS[n
 /** Imagen 已从 Gemini API 下线，发过去只会 404；Google 的地址配了 imagen 模型时，直接说明该换什么 */
 const imagenGone = (baseURL, model) => (isGeminiURL(baseURL) && /^(?:models\/)?imagen/i.test(model) ? "Imagen 系列已经从 Gemini API 下线，请把绘图模型（ImageModel）改成 gemini-nano-banana-3。" : "");
 
+/** SenseNova 的绘图模型名是 sensenova-u1.6-lite（u 和版本号之间没有横线），常见的 sensenova-u-1.6-lite 会让上游直接 404 */
+const senseNovaImageHint = (baseURL, model) => (isSenseNovaURL(baseURL) && /^sensenova-u[-_]/i.test(model) ? `SenseNova 的绘图模型名是 sensenova-u1.6-lite（u 和版本号之间没有横线），请把 ImageModel 改成它。` : "");
+
 /** 画图请求的额外参数：gpt-image 默认要 JPEG；Gemini 绘图按依据表的自动预设（如 Nano Banana 3 默认 MINIMAL）提速（均标为 optionalExtra）。用户显式配置了 ImageThinkingLevel 时以用户为准 */
 function imageExtra(baseURL, model, own = {}, thinkingLevel = "") {
 	const explicit = buildImageThinkingExtra(baseURL, thinkingLevel);
@@ -123,6 +126,8 @@ function resolveImage(args) {
 	if (!model) return failed("画图的模型名称（ImageModel）没填。");
 	const gone = imagenGone(baseURL, model);
 	if (gone) return failed(gone);
+	const hint = senseNovaImageHint(baseURL, model);
+	if (hint) return failed(hint);
 	if (!key && name !== "relay") return failed(`${preset.label} 的密钥（${preset.arg}Key）没填，画图要用它。`);
 	return { ok: true, provider: name, label: preset.label, baseURL, key, model, ...imageExtra(baseURL, model, preset.image.body?.(model), text("ImageThinkingLevel")) };
 }
