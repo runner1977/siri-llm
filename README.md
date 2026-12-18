@@ -20,9 +20,9 @@
 Surge、Loon、Quantumult X、Stash、Shadowrocket 通用：把 Siri 的通用问答和画图改成用你自己的大模型，不需要服务器。
 
 写作工具的「撰写」和视觉智能也一并接管，每一项都能单独开关，关掉的原样交给千问。
-支持 Grok、Claude、GPT、Gemini、DeepSeek，以及 OpenAI 兼容和 Claude 格式的中转，还能添加自己的服务商。
+支持 Grok、Claude、GPT、Gemini、DeepSeek、SenseNova（商汤日日新），以及 OpenAI 兼容和 Claude 格式的中转，还能添加自己的服务商。
 Grok、ChatGPT、Gemini、Claude、DeepSeek，以及 Responses、Claude 格式的中转可以打开联网搜索，回答附来源卡片。
-Gemini、ChatGPT 和 Grok 可以基于你发来的照片或刚画的图改图。
+Gemini、ChatGPT、Grok 和 SenseNova 可以基于你发来的照片或刚画的图改图。
 
 ## 打开方法
 

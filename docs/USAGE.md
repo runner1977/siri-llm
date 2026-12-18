@@ -4,7 +4,7 @@
 
 Surge、Loon、Quantumult X、Stash、Shadowrocket 通用：把 Siri 的通用问答和画图（原本转给千问）改成用你自己的大模型。**不需要服务器**。
 
-支持 Grok、Claude、GPT、Gemini、DeepSeek，以及任何 OpenAI 兼容或 Claude 格式的中转；还可以在设置面板里添加任意多份[自定义服务商](#自定义服务商)（OpenAI 兼容、OpenAI Responses、Claude 格式、Azure OpenAI，常用服务有模板，不用自己查地址）。密钥和模型名可以在模块参数里填，也可以在手机浏览器里打开的[设置面板](#设置面板)里改和测试；状态看 Surge 面板。脚本基于 [util](https://github.com/NSNanoCat/util)（`fetch` / `done` / `Storage` / `Console` / `time`）。
+支持 Grok、Claude、GPT、Gemini、DeepSeek、SenseNova（商汤日日新），以及任何 OpenAI 兼容或 Claude 格式的中转；还可以在设置面板里添加任意多份[自定义服务商](#自定义服务商)（OpenAI 兼容、OpenAI Responses、Claude 格式、Azure OpenAI，常用服务有模板，不用自己查地址）。密钥和模型名可以在模块参数里填，也可以在手机浏览器里打开的[设置面板](#设置面板)里改和测试；状态看 Surge 面板。脚本基于 [util](https://github.com/NSNanoCat/util)（`fetch` / `done` / `Storage` / `Console` / `time`）。
 
 ## 工作原理
 
@@ -82,16 +82,17 @@ security dump-trust-settings -d
 
 | 参数 | 说明 |
 | --- | --- |
-| `Provider` | 现在用哪一家：`grok` / `claude` / `openai` / `gemini` / `deepseek` / `relay` |
+| `Provider` | 现在用哪一家：`grok` / `claude` / `openai` / `gemini` / `deepseek` / `sensenova` / `relay` |
 | `GrokKey`、`GrokModel` | Grok 的密钥和模型名 |
 | `ClaudeKey`、`ClaudeModel` | Claude 的密钥和模型名 |
 | `OpenAIKey`、`OpenAIModel` | GPT 的密钥和模型名 |
 | `GeminiKey`、`GeminiModel` | Gemini 的密钥和模型名 |
 | `DeepSeekKey`、`DeepSeekModel` | DeepSeek 的密钥和模型名 |
+| `SenseNovaKey`、`SenseNovaModel` | SenseNova 的密钥和模型名（六个模型共用一把密钥，见[SenseNova](#sensenova)） |
 | `RelayURL`、`RelayKey`、`RelayModel`、`RelayFormat` | 普通中转：地址、密钥、模型名、格式（`openai`、`responses` 或 `anthropic`） |
 | `ThinkingLevel` | 对话思考强度：留空按内置自动策略；支持模型对应的档位或自定义值，在设置面板里会按所选模型自动切换下拉选项或手填框 |
-| `WebSearch` | 联网搜索：默认 `0`（关闭），填 `1` 打开。支持内置 Grok / Claude / ChatGPT / Gemini / DeepSeek（`deepseek-flash`），以及 Responses / Claude 格式的中转与自定义服务商，用于 Siri 对话和视觉智能，见[联网搜索](#联网搜索) |
-| `ImageProvider`、`ImageModel`、`ImageThinkingLevel` | 用哪一家画图（`grok` / `openai` / `gemini` / `relay`，留空表示不画图）、模型名与绘图思考强度（留空按内置自动策略；Gemini Nano Banana 默认 `minimal`） |
+| `WebSearch` | 联网搜索：默认 `0`（关闭），填 `1` 打开。支持内置 Grok / Claude / ChatGPT / Gemini / DeepSeek（`deepseek-flash`），以及 Responses / Claude 格式的中转与自定义服务商，用于 Siri 对话和视觉智能，见[联网搜索](#联网搜索)。SenseNova 没有搜索接口，打开也不生效 |
+| `ImageProvider`、`ImageModel`、`ImageThinkingLevel` | 用哪一家画图（`grok` / `openai` / `gemini` / `sensenova` / `relay`，留空表示不画图）、模型名与绘图思考强度（留空按内置自动策略；Gemini Nano Banana 默认 `minimal`） |
 | `SystemPrompt` | 系统提示词，留空用内置的 |
 | `ComposePrompt` | 创作（写作工具里的「撰写」）的提示词，留空用内置的 |
 | `VisionPrompt` | 视觉智能（相机识图）的提示词，留空用内置的 |
@@ -104,11 +105,30 @@ security dump-trust-settings -d
 
 - **密钥必须是开发者平台的 API 密钥。** Claude、ChatGPT 的网页版订阅登录不能用。
 - 模型名默认值只是参考，请改成你的账号能用的名称。
-- 四家内置预设会在对话请求里默认带思考强度参数（留空即走自动策略，也可在设置面板「模型」页的「思考强度」里按所选模型直接调整）：Grok（走 Responses 接口）的 `grok-4.3` 到 `grok-4.7` 默认 `reasoning: {"effort": "low"}`（默认强度要等十几秒甚至更久）；Gemini 的 `gemini-3` / `gemini-4` 非 `lite` 型号（如 `gemini-4-neon`）默认 `generationConfig.thinkingConfig.thinkingLevel: "LOW"`（默认 `HIGH` / `MEDIUM` 在非流式下易触发 Siri 与视觉智能超时；`flash-lite` 默认 `minimal` 不改）；DeepSeek 默认 `thinking: {"type": "disabled"}`（默认开思考，而带工具的请求要回传全部历史思考内容，否则报 400；关掉和原来的 `deepseek-chat` 一样）；ChatGPT 的默认型号 `gpt-6-luna` 默认 `reasoning: {"effort": "low"}`（官方默认 `medium` 在非流式下偏慢，要更深的推理就在「思考强度」里选档位），别的型号（如 `gpt-6.2-sol`）不带。想覆盖更多参数，还可使用自定义服务商的「额外请求体参数」。
+- 五家内置预设会在对话请求里默认带思考强度参数（留空即走自动策略，也可在设置面板「模型」页的「思考强度」里按所选模型直接调整）：Grok（走 Responses 接口）的 `grok-4.3` 到 `grok-4.7` 默认 `reasoning: {"effort": "low"}`（默认强度要等十几秒甚至更久）；Gemini 的 `gemini-3` / `gemini-4` 非 `lite` 型号（如 `gemini-4-neon`）默认 `generationConfig.thinkingConfig.thinkingLevel: "LOW"`（默认 `HIGH` / `MEDIUM` 在非流式下易触发 Siri 与视觉智能超时；`flash-lite` 默认 `minimal` 不改）；DeepSeek 默认 `thinking: {"type": "disabled"}`（默认开思考，而带工具的请求要回传全部历史思考内容，否则报 400；关掉和原来的 `deepseek-chat` 一样）；SenseNova 默认 `thinking: {"type": "disabled"}`（同样默认开思考，Kimi K3、GLM-5.3 默认还是 `max`；GLM-5.3 关不了，默认改成 `reasoning_effort: "low"`）；ChatGPT 的默认型号 `gpt-6-luna` 默认 `reasoning: {"effort": "low"}`（官方默认 `medium` 在非流式下偏慢，要更深的推理就在「思考强度」里选档位），别的型号（如 `gpt-6.2-sol`）不带。想覆盖更多参数，还可使用自定义服务商的「额外请求体参数」。
 - 模块参数里的文本不要出现英文双引号。`& = % +` 等字符可以放心用。（在设置面板里写系统提示词没有这个限制。）
 - 中转地址写到 `/v1` 为止，只写域名时自动补 `/v1`；也可以直接写完整的接口地址。
 - 中转如果是自己搭的、不需要密钥，`RelayKey` 可以留空。
 - 内置的几家以外，想用别的服务，或者同时用好几个中转，在设置面板里添加[自定义服务商](#自定义服务商)。它们只存在面板里，没有对应的模块参数。
+
+### SenseNova
+
+`sensenova` 用的是 SenseNova 的 OpenAI 兼容接口（`https://token.sensenova.cn/v1`）。六个模型共用一把 `SenseNovaKey`，`SenseNovaModel` 填下面任意一个：
+
+| 模型 | Model ID | 对话 | 识图 | 思考强度 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| SenseNova 6.9 Flash | `sensenova-6.9-flash` | 是 | 是 | none / low / high / max | 旗舰，适合复杂任务 |
+| SenseNova 6.8 Flash Lite | `sensenova-6.8-flash-lite` | 是 | 是 | none / low / medium / high / max | 默认值，日常够快 |
+| DeepSeek V4.1 Flash | `deepseek-flash` | 是 | 是 | none / low / high / max | 平台上的 DeepSeek（和内置的 `deepseek` 不是同一个地址） |
+| GLM-5.3 | `glm-5.3` | 是 | 否 | low / high / max | 思考始终开启，不能关 |
+| Kimi K3 | `kimi-k3` | 是 | 是（只收 Base64） | none / low / medium / high / max | 回答长度字段是 `max_completion_tokens` |
+| SenseNova U1.6 Lite | `sensenova-u1.6-lite` | 否（画图用） | — | — | 图片生成与编辑 |
+
+- **画图**：`ImageProvider` 填 `sensenova`，`ImageModel` 留空就是 `sensenova-u1.6-lite`。文生图走 `/images/generations`，带参考图改图走 JSON 版的 `/images/edits`（最多 4 张，和 Gemini / ChatGPT / Grok 一样能连续改图）。默认出 JPEG，不加官方水印；`size` 留空由官方自动决定。
+- **默认关思考**（GLM-5.3 关不了，只能降到 `low`）：Siri 要等完整回答，这些模型默认开着思考（Kimi K3、GLM-5.3 默认还是 `max`），非流式下容易超过 `Timeout`。要更深的推理，在设置面板的「思考强度」里选档位，或在 `ThinkingLevel` 里填。
+- **没有联网搜索**：平台没有搜索接口，Responses 兼容端点也明确不支持 `web_search`，`WebSearch` 对 SenseNova 不生效。
+- **没有余额接口**：账号名只显示模型名，余额那一行不会出现。
+- 平台还提供 Anthropic Messages（`/v1/messages`）和 OpenAI Responses（`/v1/responses`）兼容端点，但能做的事不比 Chat 接口多（同样没有联网，只覆盖部分模型），脚本统一走 `/chat/completions`。想用这两个端点，可以加一份[自定义服务商](#自定义服务商)：接口格式选 Claude 或 OpenAI Responses，地址填 `https://token.sensenova.cn/v1`。
 
 ### 官方没有预设的服务商：用 `relay`
 
@@ -184,10 +204,11 @@ security dump-trust-settings -d
 | `grok` | `grok-imagine-image-2.0` | `GrokKey` |
 | `openai` | `gpt-image-2.6-flare`（自动要求 JPEG，体积小） | `OpenAIKey` |
 | `gemini` | `gemini-nano-banana-3` | `GeminiKey` |
+| `sensenova` | `sensenova-u1.6-lite`（自动要求 JPEG、去掉官方水印） | `SenseNovaKey` |
 | `relay` | 必须填 `ImageModel` | `RelayKey`，地址用 `RelayURL` |
 
 - Gemini 画图走原生的 `:generateContent`，需要付费的密钥。Imagen 系列已经下线，填了会直接提示。
-- 支持基于原图与上一轮生成图连续改图（修图、换背景、转风格）：在 Siri 里附带照片（或在带照片 / 已画图的会话里追问）要求改图时，模型可把对话中最近一次用户照片（最多 4 张）或上一轮本地保存的生成图一起传给绘图接口。目前支持 **Gemini**（原生 `:generateContent` 附带 `inlineData`）、**ChatGPT**（`api.openai.com` 的 JSON 版 `/images/edits`）和 **Grok**（`api.x.ai` 的 JSON 版 `/images/edits`）；普通中转地址不能改图：模型要求改图时会直接提示；只是带着照片、没有要求改图时，照旧按文字画图。
+- 支持基于原图与上一轮生成图连续改图（修图、换背景、转风格）：在 Siri 里附带照片（或在带照片 / 已画图的会话里追问）要求改图时，模型可把对话中最近一次用户照片（最多 4 张）或上一轮本地保存的生成图一起传给绘图接口。目前支持 **Gemini**（原生 `:generateContent` 附带 `inlineData`）、**ChatGPT**（`api.openai.com` 的 JSON 版 `/images/edits`）、**Grok**（`api.x.ai` 的 JSON 版 `/images/edits`）和 **SenseNova**（`token.sensenova.cn` 的 JSON 版 `/images/edits`）；普通中转地址不能改图：模型要求改图时会直接提示；只是带着照片、没有要求改图时，照旧按文字画图。
 - 自定义服务商或中转的地址是 `generativelanguage.googleapis.com` 时，画图也走 Gemini 原生接口；别的地址一律用 OpenAI 风格的 `/images/generations`（模型名以 `gpt-image` 开头时自动要求 JPEG，避免大图超过本地存储上限；上游不认这个参数、回 400 时，去掉它再请求一次）。
 - 对话模型要支持工具调用（这几家的官方接口都支持，中转要看它背后接的模型）。不支持时，脚本会去掉工具再试一次，这时只能聊天、不能画图。
 - 内置官方 ChatGPT 已直接走 OpenAI Responses 接口，`gpt-6-luna`、`gpt-6.2-sol` 等型号均可直接带画图和联网工具；如果通过中转或自定义服务商使用 `gpt-6.2-sol`，请选择 OpenAI Responses 格式。
@@ -210,6 +231,7 @@ security dump-trust-settings -d
   - **Gemini 原生格式**（内置 Gemini，走 `:generateContent`）：自动带上 `{"google_search": {}}`；与画图由模型自动切换。
   - **Claude 格式**（内置 Claude、中转选 `anthropic` 或自定义服务商选 Claude 格式）：自动带上 `web_search_20250305`。Claude 模型可与画图同请求共存；若经兼容中转在 Claude 格式下调用 Gemini（映射为 Google Search），与画图由模型自动切换。
   - **DeepSeek 的 `deepseek-flash`**：带上 `deepseek_web_search` 与 `deepseek_read_url` 两个工具，关闭思考，与画图由模型自动切换（上游限制原因见[已知限制](#已知限制)）。
+- **SenseNova 不提供联网搜索接口**（它的 Responses 兼容端点也明确不支持 `web_search`），`WebSearch` 对它不生效。
 - 回答下面附来源卡片。模块把各家返回的引用（`message.annotations`、Responses `annotations`、xAI 顶层 `citations`、Gemini `groundingMetadata.groundingChunks`、Anthropic `citations` 及 `web_search_tool_result`）统一转成千问的 `url_citation`：同一个网址只留一条，只收 http(s) 开头的，最多 20 条。
 - 用于 Siri 对话、视觉智能（及面板测试）；写作工具不联网。
 - 上游拒绝工具时一级一级去掉再试：联网和画图都开着，先只去掉联网（画图照旧，这次回答不联网），还被拒才全去掉（只能聊天）。Claude 的管理员关了联网搜索时也这样处理，日志里有说明。
@@ -249,7 +271,7 @@ iOS 的写作工具里的「撰写」也用千问。它和 Siri 发到同一个�
 相机的「视觉智能」（对着东西拍一下，问这是什么）也用千问。它和 Siri 发到同一个地址，User-Agent 是 `VisualIntelligence`，`response_configuration_group_id` 是 `siri.visualIntelligenceCamera`；用户消息里只有一张照片，没有文字。要求返回的 JSON 和 Siri 对话一样（`content`、`suggestions`、`summary`）。
 
 - **提示词**：模型能识图，就用视觉智能自己的提示词（内置的：先说明图里主要是什么，有文字就读出来并翻译成中文，简洁、不寒暄，看不清就如实说）。想换，用 `VisionPrompt`，或者设置面板里的「视觉智能提示词」。不画图；打开[联网搜索](#联网搜索)且当前模型支持时，会先搜索再回答并附来源卡片，上游不接受工具时自动退回普通识图。
-- **要能识图的模型**：Grok、Claude、GPT、Gemini、DeepSeek 和中转默认当成能识图的。只有 DeepSeek 的 `deepseek-v4-pro` 例外：官方说明它不支持图片，会当成不能识图（`deepseek-flash` 可以）。
+- **要能识图的模型**：Grok、Claude、GPT、Gemini、DeepSeek、SenseNova 和中转默认当成能识图的。DeepSeek 的 `deepseek-v4-pro` 例外（官方说明它不支持图片，会当成不能识图，`deepseek-flash` 可以）；SenseNova 的 `glm-5.3` 也是纯文字模型，别的型号都能识图。
 - **模型不能识图时**，不去问模型（问了也只会瞎编），直接在回答里说明，并告诉你两条出路：换成能识图的模型，或者在「接管」里关掉视觉智能，让它交给千问。
 - **追问**：接着问时，请求里只有新的一句话，照片从存下的前文里一起带上，见[追问](#追问)。
 - `summary`（标题）取回答的第一句话，去掉 Markdown 符号，最多 20 个字。
@@ -397,6 +419,6 @@ iOS 的写作工具里的「撰写」也用千问。它和 Siri 发到同一个�
 - **设置面板的功能在 Loon 的真机上用过，正常**（Surge 上还没试）；现在的新界面（主题、顶栏颜色、动态背景的耗电）还没有在真机上看过。面板页面在电脑浏览器里按手机尺寸、宽屏、浅色和深色看过，前后端的完整流程（包括打包后的脚本）有自动测试。
 - **追问的真实响应没有抓到。** 请求的格式抓过；响应是照第一次回答的格式、去掉 `session.created` 写的，千问的服务器不认模块编的会话号，抓不到它对追问的真实响应。这种写法由 [@Rabbit-Spec](https://github.com/Rabbit-Spec) 在 iOS 和 Mac 上测试过。
 - **`continue_url`** 指向所选服务商的网页，点「继续对话」会打开那个网页，对话内容不会带过去。
-- 各家画图模型的默认名字、DeepSeek 的余额接口，都是按文档写的，没有用真实密钥验证过。各家对话模型的默认名字和识图能力，是 2026 年 12 月对着官方文档核的，同样没有用真实密钥验证过。
+- 各家画图模型的默认名字、DeepSeek 的余额接口，都是按文档写的，没有用真实密钥验证过。各家对话模型的默认名字和识图能力，是 2026 年 12 月对着官方文档核的（SenseNova 的六个模型对着 <https://platform.sensenova.cn/docs>），同样没有用真实密钥验证过。
 
 打开 `LogLevel` 为 `DEBUG` 时，日志里会出现 Siri 请求的结构（长文本被折叠），方便对照新格式。日志里不会出现密钥。

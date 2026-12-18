@@ -2,7 +2,7 @@
 	"name": "siri-llm",
 	"version": "1.7.0",
 	"private": true,
-	"description": "Surge / Loon / Quantumult X / Stash / Shadowrocket 通用：把 Siri 的通用问答改用你自己的大模型（Grok / Claude / GPT / Gemini / DeepSeek / OpenAI 兼容中转）",
+	"description": "Surge / Loon / Quantumult X / Stash / Shadowrocket 通用：把 Siri 的通用问答改用你自己的大模型（Grok / Claude / GPT / Gemini / DeepSeek / SenseNova / OpenAI 兼容中转）",
 	"type": "module",
 	"scripts": {
 		"build": "node build.mjs",

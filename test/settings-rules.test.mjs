@@ -64,7 +64,7 @@ test("绘图服务商：只收能画图的，空值表示不画图", () => {
 	assert.deepEqual(check("ImageProvider", "OpenAI"), { value: "openai" });
 	assert.deepEqual(check("ImageProvider", "xai"), { value: "grok" });
 	assert.deepEqual(check("ImageProvider", ""), { value: "" });
-	assert.match(check("ImageProvider", "claude").error, /绘图只支持：grok、openai、gemini、relay/);
+	assert.match(check("ImageProvider", "claude").error, /绘图只支持：grok、openai、gemini、sensenova、relay/);
 	assert.match(check("ImageProvider", "deepseek").error, /绘图只支持/);
 });
 

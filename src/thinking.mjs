@@ -40,6 +40,12 @@ import { isGeminiURL } from "./urls.mjs";
  *   - claude-opus-4-5: off / low / medium / high(默认)
  * - DeepSeek: https://api-docs.deepseek.com/guides/thinking_mode
  *   - deepseek-flash / deepseek-v4-pro: none / low / high(默认) / max（脚本自动策略关闭思考以兼容工具与续聊）
+ * - SenseNova: https://platform.sensenova.cn/docs
+ *   - sensenova-6.9-flash: none / low / high(默认) / max（minimal 映射 low，medium / xhigh 映射 high）
+ *   - sensenova-6.8-flash-lite: none / low / medium / high(默认) / max
+ *   - kimi-k3: none / low / medium / high / max(默认)
+ *   - glm-5.3: low / high / max(默认)，思考始终开启、不能关闭
+ *   - sensenova-u1.6-lite: 绘图接口没有思考强度参数
  *
  * 未命中本表且接口未返回真实思考档位的模型，前端会切换为手填输入框，由用户直接输入文本。
  */
@@ -81,6 +87,12 @@ export const THINKING_CATALOG = [
 	{ match: "^claude-opus-4-5", scope: "chat", levels: ["off", "low", "medium", "high"], default: "high" },
 	// DeepSeek 对话
 	{ match: "^deepseek-(?:flash|v4-pro)", scope: "chat", levels: ["none", "low", "high", "max"], default: "high", preset: "none", note: "默认关闭思考以兼容工具与续聊；开启后带工具续聊可能被上游拒收" },
+	// SenseNova 绘图与对话
+	{ match: "^sensenova-u", scope: "image", levels: null, unsupported: true, note: "SenseNova 的绘图接口不支持思考强度" },
+	{ match: "^sensenova-6\\.9-flash", scope: "chat", levels: ["none", "low", "high", "max"], default: "high", preset: "none", note: "默认关闭思考以加快回答；minimal 按 low、medium / xhigh 按 high 处理" },
+	{ match: "^sensenova-6\\.8-flash", scope: "chat", levels: ["none", "low", "medium", "high", "max"], default: "high", preset: "none", note: "默认关闭思考以加快回答" },
+	{ match: "^kimi-k3", scope: "chat", levels: ["none", "low", "medium", "high", "max"], default: "max", preset: "none", note: "默认关闭思考以加快回答；开启后上游默认是 max" },
+	{ match: "^glm-5", scope: "chat", levels: ["low", "high", "max"], default: "max", preset: "low", note: "GLM 始终开启思考，不能关闭" },
 ];
 
 const ANTHROPIC_EFFORTS = ["low", "medium", "high", "xhigh", "max"];
@@ -141,7 +153,7 @@ export function findThinkingEntry(model, scope = "chat") {
  * @param {string} raw ThinkingLevel 参数值
  * @returns {Record<string, unknown>} 要合并进请求体的字段
  */
-export function buildChatThinkingBody({ provider, format }, raw) {
+export function buildChatThinkingBody({ provider, format, model }, raw) {
 	const value = String(raw ?? "").trim();
 	if (!value) return {};
 	const lower = value.toLowerCase();
@@ -150,6 +162,17 @@ export function buildChatThinkingBody({ provider, format }, raw) {
 		if (OFF_ALIASES.has(lower)) return { thinking: { type: "disabled" } };
 		if (lower === "enabled") return { thinking: { type: "enabled" } };
 		return { thinking: { type: "enabled" }, reasoning_effort: lower };
+	}
+	if (provider === "sensenova") {
+		// GLM-5.3 只能一直开着思考，传 disabled 会直接失败；none / off 就当没设置
+		const glm = /^glm-/i.test(model ?? "");
+		if (glm && OFF_ALIASES.has(lower)) return {};
+		if (!glm && OFF_ALIASES.has(lower)) return { thinking: { type: "disabled" } };
+		if (lower === "enabled") return { thinking: { type: "enabled" } };
+		// 6.9-flash、deepseek-flash 和 GLM 不收 minimal / medium / xhigh，按文档映射到 low / high
+		const narrow = /^(?:sensenova-6\.9-flash|deepseek-)/i.test(model ?? "");
+		const effort = lower === "minimal" ? "low" : lower === "xhigh" || ((narrow || glm) && lower === "medium") ? "high" : lower;
+		return { thinking: { type: "enabled" }, reasoning_effort: effort };
 	}
 	if (format === "anthropic") {
 		if (OFF_ALIASES.has(lower)) return { thinking: { type: "disabled" } };

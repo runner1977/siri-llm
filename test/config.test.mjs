@@ -89,8 +89,9 @@ test("resolveConfig：每家官方服务商的接口、格式、默认模型、�
 		openai: ["responses", "https://api.openai.com/v1", "gpt-6-luna", true],
 		gemini: ["gemini", "https://generativelanguage.googleapis.com/v1beta", "gemini-3.5-flash-lite", true],
 		deepseek: ["openai", "https://api.deepseek.com/v1", "deepseek-flash", true],
+		sensenova: ["openai", "https://token.sensenova.cn/v1", "sensenova-6.8-flash-lite", true],
 	};
-	const keys = { claude: "ClaudeKey", openai: "OpenAIKey", gemini: "GeminiKey", deepseek: "DeepSeekKey" };
+	const keys = { claude: "ClaudeKey", openai: "OpenAIKey", gemini: "GeminiKey", deepseek: "DeepSeekKey", sensenova: "SenseNovaKey" };
 	for (const [provider, [format, baseURL, model, vision]] of Object.entries(table)) {
 		const cfg = resolveConfig({ Provider: provider, [keys[provider]]: "k" });
 		assert.deepEqual([cfg.ok, cfg.format, cfg.baseURL, cfg.model, cfg.vision], [true, format, baseURL, model, vision], provider);
@@ -101,6 +102,18 @@ test("resolveConfig：每家官方服务商的接口、格式、默认模型、�
 test("resolveConfig：DeepSeek 只有 deepseek-v4-pro 不能识图（按型号判断，不分大小写）", () => {
 	const vision = model => resolveConfig({ Provider: "deepseek", DeepSeekKey: "k", ...(model && { DeepSeekModel: model }) }).vision;
 	assert.deepEqual([vision(), vision("deepseek-flash"), vision("deepseek-v4-flash"), vision("deepseek-v4-pro"), vision("DeepSeek-V4-Pro")], [true, true, true, false, false]);
+});
+
+test("resolveConfig：SenseNova 的六个模型共用一把密钥；只有 GLM 不能识图；Kimi 的长度字段是 max_completion_tokens", () => {
+	const cfg = model => resolveConfig({ Provider: "sensenova", SenseNovaKey: "sk-sn", ...(model && { SenseNovaModel: model }) });
+	assert.deepEqual([cfg().baseURL, cfg().format, cfg().site], ["https://token.sensenova.cn/v1", "openai", "https://platform.sensenova.cn"]);
+	for (const model of ["sensenova-6.9-flash", "sensenova-6.8-flash-lite", "deepseek-flash", "kimi-k3"]) assert.equal(cfg(model).vision, true, model);
+	for (const model of ["glm-5.3", "GLM-5.3"]) assert.equal(cfg(model).vision, false, model);
+
+	assert.equal(cfg().maxTokensField, "max_tokens", "默认的 6.8-flash-lite 用 max_tokens");
+	assert.equal(cfg("kimi-k3").maxTokensField, "max_completion_tokens");
+	assert.equal(cfg("sensenova-6.9-flash").maxTokensField, "max_tokens");
+	assert.match(resolveConfig({ Provider: "sensenova" }).error, /SenseNova 的密钥（SenseNovaKey）没填/);
 });
 
 test("resolveConfig：预设里固定带的请求参数（Grok Responses 降推理强度、ChatGPT luna 降推理强度、Gemini 3/4 非 lite 降思考强度、DeepSeek 关思考）；别的模型和别的服务商没有", () => {
@@ -114,6 +127,10 @@ test("resolveConfig：预设里固定带的请求参数（Grok Responses 降推�
 	for (const model of ["gemini-4-neon", "gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-pro", "models/gemini-4-neon"]) assert.deepEqual(pick("gemini", "GeminiKey", model), gemLow, model);
 	for (const model of ["gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-3.1-flash-image", "gemma-3-27b-it"]) assert.equal(pick("gemini", "GeminiKey", model), undefined, model);
 	assert.deepEqual(pick("openai", "OpenAIKey"), { reasoning: { effort: "low" } });
+	assert.deepEqual(pick("sensenova", "SenseNovaKey"), { thinking: { type: "disabled" } });
+	assert.deepEqual(pick("sensenova", "SenseNovaKey", "sensenova-6.9-flash"), { thinking: { type: "disabled" } });
+	assert.deepEqual(pick("sensenova", "SenseNovaKey", "kimi-k3"), { thinking: { type: "disabled" } });
+	assert.deepEqual(pick("sensenova", "SenseNovaKey", "glm-5.3"), { reasoning_effort: "low" }, "GLM 不能关思考，只能降低强度");
 	for (const model of ["gpt-6.2-sol", "gpt-5.4"]) assert.equal(pick("openai", "OpenAIKey", model), undefined, model);
 	for (const [provider, key] of [
 		["claude", "ClaudeKey"],
@@ -182,7 +199,7 @@ test("resolveConfig：Provider 填错时给出可选项；密钥前面多写的 
 	const bad = resolveConfig({ Provider: "bard" });
 	assert.equal(bad.ok, false);
 	assert.match(bad.error, /bard/);
-	assert.match(bad.error, /grok、claude、openai、gemini、deepseek、relay/);
+	assert.match(bad.error, /grok、claude、openai、gemini、deepseek、sensenova、relay/);
 	assert.equal(resolveConfig({ GrokKey: "Bearer xai-1" }).key, "xai-1");
 });
 
@@ -236,6 +253,14 @@ test("画图配置：留空就是不画；各家的默认模型和额外参数�
 	);
 	assert.deepEqual(resolveConfig({ ...chat, ImageProvider: "gemini", ImageModel: "gemini-3.1-flash-image" }).image.extra, { thinkingConfig: { thinkingLevel: "MINIMAL" } });
 	assert.deepEqual(resolveConfig({ ...chat, ImageProvider: "gemini", ImageModel: "gemini-2.5-flash-image" }).image.extra, {}, "Gemini 2.5 绘图不带 thinkingLevel");
+
+	const sense = resolveConfig({ ...chat, SenseNovaKey: "sk-sn", ImageProvider: "sensenova" }).image;
+	assert.deepEqual(
+		[sense.ok, sense.baseURL, sense.key, sense.model, sense.extra],
+		[true, "https://token.sensenova.cn/v1", "sk-sn", "sensenova-u1.6-lite", { output_format: "jpeg", watermark: false }],
+		"SenseNova 用 u1.6-lite 画图，默认出 JPEG 并去掉水印",
+	);
+	assert.equal(resolveConfig({ ...chat, ImageProvider: "sensenova" }).image.ok, false, "画图也要 SenseNovaKey");
 });
 
 test("画图配置：Imagen 已从 Gemini API 下线，配了就直说该换什么；地址不是 Google 的不拦", () => {
@@ -268,7 +293,7 @@ test("画图配置有问题时不影响对话，只在 image 里说明原因", (
 	const unknown = resolveConfig({ GrokKey: "g", ImageProvider: "claude" }).image;
 	assert.equal(unknown.ok, false);
 	assert.match(unknown.error, /claude/);
-	assert.match(unknown.error, /grok、openai、gemini、relay/);
+	assert.match(unknown.error, /grok、openai、gemini、sensenova、relay/);
 	assert.equal(resolveConfig({ GrokKey: "g", ImageProvider: "deepseek" }).image.ok, false);
 });
 
@@ -316,7 +341,7 @@ test("normalizeRelayURL、TIMEOUT、IMAGE_PROVIDERS：设置面板的校验规�
 	assert.equal(normalizeRelayURL("https://a.com/v1/"), "https://a.com/v1");
 	assert.equal(normalizeRelayURL("a.com"), "");
 	assert.deepEqual(TIMEOUT, { default: 60, min: 10, max: 110 });
-	assert.deepEqual(IMAGE_PROVIDERS, ["grok", "openai", "gemini", "relay"]);
+	assert.deepEqual(IMAGE_PROVIDERS, ["grok", "openai", "gemini", "sensenova", "relay"]);
 });
 
 test("创作提示词：不填用内置的，填了用填的；和对话的系统提示词互不影响", () => {

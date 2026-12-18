@@ -4,7 +4,7 @@ import { IMAGE_HOST, IMAGE_PATH, USER_AGENT } from "./constants.mjs";
 import { headerOf } from "./headers.mjs";
 import { UpstreamError, apiRoot, endpoint, errorMessage, failureText, fetchWithRetry, mergeHeaders, notJsonError } from "./llm.mjs";
 import { CHUNK_CHARS, MAX_CHUNKS, loadImage, saveImage } from "./state.mjs";
-import { GEMINI_ROOT, isGeminiURL, isOpenAIURL, isXAIURL } from "./urls.mjs";
+import { GEMINI_ROOT, isGeminiURL, isOpenAIURL, isSenseNovaURL, isXAIURL } from "./urls.mjs";
 
 /** 图片原文件的大小上限：最多 MAX_CHUNKS 块，每块 CHUNK_CHARS 个 base64 字符（3 字节变 4 个字符） */
 export const MAX_IMAGE_BYTES = (MAX_CHUNKS * CHUNK_CHARS * 3) / 4;
@@ -37,8 +37,8 @@ export function sourceImages(messages) {
 	return [];
 }
 
-/** 这个绘图服务商能不能基于原图改图（Gemini、ChatGPT、Grok 的官方地址），要和 buildImageRequest 里的分支一致 */
-export const canEditImages = ({ baseURL }) => isGeminiURL(baseURL) || isOpenAIURL(baseURL) || isXAIURL(baseURL);
+/** 这个绘图服务商能不能基于原图改图（Gemini、ChatGPT、Grok、SenseNova 的官方地址），要和 buildImageRequest 里的分支一致 */
+export const canEditImages = ({ baseURL }) => isGeminiURL(baseURL) || isOpenAIURL(baseURL) || isXAIURL(baseURL) || isSenseNovaURL(baseURL);
 
 /** 让对话模型决定「要不要画图/改图、怎么画」的工具。模型调用它，脚本再去请求画图或改图接口 */
 export const IMAGE_TOOL = {
@@ -58,7 +58,8 @@ export const IMAGE_TOOL = {
 /**
  * 构造画图或改图请求。地址是 Google 的，走 Gemini 原生的 :generateContent
  * （Nano Banana 只有这一条路；Google 的 OpenAI 兼容层会把 /images/generations 转成已经下线的 Imagen :predict，直接 404）；
- * 其余纯文生图走 OpenAI 风格的 /images/generations；带参考图改图时 OpenAI 和 Grok 走 JSON 版 /images/edits。
+ * 其余纯文生图走 OpenAI 风格的 /images/generations；带参考图改图时 OpenAI、Grok 和 SenseNova 走 JSON 版 /images/edits
+ * （OpenAI 和 SenseNova 都是 images[].image_url，Grok 单图用 image、多图用 images）。
  * @param {{baseURL:string,key:string,model:string,extra:object,userAgent?:string,headers?:object}} image resolveConfig 里的 image 配置（自定义服务商的 User-Agent 和额外请求头也会带上）
  * @param {string} prompt 画图或改图用的描述
  * @param {{mime:string,data:string}[]} [images] 要修改的参考照片；为空时走文生图
@@ -78,7 +79,7 @@ export function buildImageRequest(image, prompt, images = []) {
 	const root = apiRoot(image.baseURL);
 	const auth = mergeHeaders({ ...headers, ...(image.key && { Authorization: `Bearer ${image.key}` }) }, image.headers);
 	if (images.length > 0) {
-		if (isOpenAIURL(image.baseURL)) {
+		if (isOpenAIURL(image.baseURL) || isSenseNovaURL(image.baseURL)) {
 			return {
 				url: endpoint(root, "/images/edits"),
 				headers: auth,
@@ -93,7 +94,7 @@ export function buildImageRequest(image, prompt, images = []) {
 				body: JSON.stringify({ model: image.model, prompt, ...ref, ...image.extra }),
 			};
 		}
-		throw new UpstreamError("当前绘图服务商不支持改图（目前支持 Gemini、ChatGPT 和 Grok）。");
+		throw new UpstreamError("当前绘图服务商不支持改图（目前支持 Gemini、ChatGPT、Grok 和 SenseNova）。");
 	}
 	return {
 		url: endpoint(root, "/images/generations"),

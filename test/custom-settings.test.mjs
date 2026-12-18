@@ -50,7 +50,7 @@ test("resolveConfig：自定义服务商没配好或已经删掉，给出原因�
 	assert.match(resolveConfig({ Provider: `custom:${ID}`, ...draft({ URL: "" }) }).error, /我的中转 的地址没填/);
 	assert.match(resolveConfig({ Provider: `custom:${ID}`, ...draft({ Model: "" }) }).error, /我的中转 的模型名称没填/);
 	assert.match(resolveConfig({ Provider: "custom:zzzzzz", ...draft() }).error, /找不到这个自定义服务商/, "编号清单里没有这个编号");
-	assert.equal(resolveConfig({ Provider: "custom:" }).error, `Provider 填得不对（custom:）。可以填：grok、claude、openai、gemini、deepseek、relay`, "编号不合规矩，当作填错了");
+	assert.equal(resolveConfig({ Provider: "custom:" }).error, `Provider 填得不对（custom:）。可以填：grok、claude、openai、gemini、deepseek、sensenova、relay`, "编号不合规矩，当作填错了");
 });
 
 test("resolveConfig：内置服务商的配置里多了 thirdParty（只有中转是 true），没有自定义服务商才有的 userAgent、headers、apiVersion；body 只有预设带参数的才有", () => {
@@ -96,8 +96,8 @@ test("resolveImageConfig：Claude 格式和 Azure 的不能画图；没填 Image
 	assert.match(resolveImageConfig({ ImageProvider: `custom:${ID}`, ...draft() }).error, /画图的模型名称（ImageModel）没填/);
 	assert.match(resolveImageConfig({ ImageProvider: `custom:${ID}`, ImageModel: "i", ...draft({ URL: "" }) }).error, /我的中转 的地址没填/);
 	assert.match(resolveImageConfig({ ImageProvider: `custom:${ID}`, ImageModel: "i" }).error, /画图用的自定义服务商找不到了/);
-	assert.match(resolveImageConfig({ ImageProvider: "nope" }).error, /ImageProvider 填得不对（nope）。可以填：grok、openai、gemini、relay/);
-	assert.deepEqual(IMAGE_PROVIDERS, ["grok", "openai", "gemini", "relay"], "内置的能画图的几家没变");
+	assert.match(resolveImageConfig({ ImageProvider: "nope" }).error, /ImageProvider 填得不对（nope）。可以填：grok、openai、gemini、sensenova、relay/);
+	assert.deepEqual(IMAGE_PROVIDERS, ["grok", "openai", "gemini", "sensenova", "relay"], "内置的能画图的几家没变");
 });
 
 // ---------- 设置的校验规则 ----------
@@ -155,7 +155,7 @@ test("Provider / ImageProvider 认 custom:<编号>（规范成小写）；不认
 	assert.deepEqual(check("Provider", "custom:"), { error: "不认识的服务商：custom:" });
 	assert.deepEqual(check("ImageProvider", "custom:ab12cd"), { value: "custom:ab12cd" });
 	assert.deepEqual(check("ImageProvider", "relay"), { value: "relay" });
-	assert.match(check("ImageProvider", "deepseek").error, /绘图只支持：grok、openai、gemini、relay，或者 OpenAI 兼容格式的自定义服务商/);
+	assert.match(check("ImageProvider", "deepseek").error, /绘图只支持：grok、openai、gemini、sensenova、relay，或者 OpenAI 兼容格式的自定义服务商/);
 	assert.deepEqual(check(C("Nope"), "x"), { error: `不认识的设置项：${C("Nope")}` });
 	assert.deepEqual(check("Custom_AB12CD_Name", "x"), { error: "不认识的设置项：Custom_AB12CD_Name" });
 	assert.equal(isSettingName("Provider"), true);

@@ -34,6 +34,10 @@ test("THINKING_CATALOG：所有正则合法，按模型名返回官方依据对�
 		["claude-sonnet-5-5", "chat", ["between_tools", "low", "medium", "high", "xhigh", "max"]],
 		["claude-opus-4-6", "chat", ["off", "low", "medium", "high", "max"]],
 		["deepseek-flash", "chat", ["none", "low", "high", "max"]],
+		["sensenova-6.9-flash", "chat", ["none", "low", "high", "max"]],
+		["sensenova-6.8-flash-lite", "chat", ["none", "low", "medium", "high", "max"]],
+		["kimi-k3", "chat", ["none", "low", "medium", "high", "max"]],
+		["glm-5.3", "chat", ["low", "high", "max"]],
 	];
 	for (const [model, scope, expected] of cases) assert.deepEqual(findThinkingEntry(model, scope)?.levels, expected, `${model} (${scope})`);
 
@@ -42,6 +46,8 @@ test("THINKING_CATALOG：所有正则合法，按模型名返回官方依据对�
 	assert.equal(findThinkingEntry("gpt-6-luna", "chat")?.preset, "low");
 	assert.equal(findThinkingEntry("gpt-image-2.6-flare", "image")?.unsupported, true);
 	assert.equal(findThinkingEntry("grok-imagine-image-2.0", "image")?.unsupported, true);
+	assert.equal(findThinkingEntry("sensenova-u1.6-lite", "image")?.unsupported, true);
+	assert.equal(findThinkingEntry("sensenova-u1.6-lite", "chat"), null, "绘图模型不参与对话思考档位");
 	assert.equal(findThinkingEntry("my-unknown-model", "chat"), null, "未知模型不命中表，留给前端手填");
 	assert.equal(findThinkingEntry("my-unknown-img", "image"), null);
 });
@@ -100,6 +106,24 @@ test("buildChatThinkingBody / resolveConfig：各协议正确映射思考强度�
 
 	const relayCfg = resolveConfig({ Provider: "relay", RelayURL: "https://r.test/v1", RelayModel: "custom-thinker", ThinkingLevel: "ultra" });
 	assert.equal(JSON.parse(buildRequest(relayCfg, "sys", [{ role: "user", parts: [{ type: "text", text: "hi" }] }]).body).reasoning_effort, "ultra");
+});
+
+test("buildChatThinkingBody / resolveConfig：SenseNova 关思考用 thinking.type；档位按各家能收的值映射；GLM 关不了", () => {
+	const body = (model, level) => buildChatThinkingBody({ provider: "sensenova", format: "openai", model }, level);
+	assert.deepEqual(body("sensenova-6.8-flash-lite", "none"), { thinking: { type: "disabled" } });
+	assert.deepEqual(body("sensenova-6.9-flash", "off"), { thinking: { type: "disabled" } });
+	assert.deepEqual(body("kimi-k3", "none"), { thinking: { type: "disabled" } });
+	assert.deepEqual(body("glm-5.3", "none"), {}, "GLM 传 disabled 会报错，当作没设置");
+	assert.deepEqual(body("sensenova-6.9-flash", "medium"), { thinking: { type: "enabled" }, reasoning_effort: "high" }, "6.9 不收 medium");
+	assert.deepEqual(body("sensenova-6.9-flash", "minimal"), { thinking: { type: "enabled" }, reasoning_effort: "low" }, "6.9 不收 minimal");
+	assert.deepEqual(body("sensenova-6.8-flash-lite", "medium"), { thinking: { type: "enabled" }, reasoning_effort: "medium" });
+	assert.deepEqual(body("kimi-k3", "max"), { thinking: { type: "enabled" }, reasoning_effort: "max" });
+	assert.deepEqual(body("glm-5.3", "medium"), { thinking: { type: "enabled" }, reasoning_effort: "high" }, "GLM 只收 low / high / max");
+	assert.deepEqual(body("sensenova-6.8-flash-lite", "xhigh"), { thinking: { type: "enabled" }, reasoning_effort: "high" });
+
+	const cfg = resolveConfig({ Provider: "sensenova", SenseNovaKey: "sk-sn", ThinkingLevel: "low" });
+	const sent = JSON.parse(buildRequest(cfg, "sys", [{ role: "user", parts: [{ type: "text", text: "hi" }] }]).body);
+	assert.deepEqual([sent.thinking, sent.reasoning_effort], [{ type: "enabled" }, "low"], "思考强度盖过默认的关思考");
 });
 
 test("buildImageThinkingExtra / resolveImageConfig：Gemini 绘图显式覆盖思考强度；gemini-3-pro-image 不自动强塞 MINIMAL", () => {

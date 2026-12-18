@@ -45,6 +45,25 @@ const expectSystem = (actual, prompt) => {
 const relayArgs = (up, extra = {}) => ({ Provider: "relay", RelayURL: `${up.url}/v1`, RelayModel: "m-1", RelayKey: "k-123", ...extra });
 const imageUrlOf = frames => frames.find(f => f.event.endsWith("image_generator_call.images[].added")).data["session.response.choices[].items[].image_generator_call.images[].added"].image.url;
 
+test("SenseNova：请求发到官方地址的 /v1/chat/completions，默认关思考，模型名和密钥都来自 SenseNova 参数", async t => {
+	const up = await startUpstream((_, res) => reply(res, openaiReply("商汤科技是一家 AI 公司。")));
+	t.after(() => {
+		surge.route = url => url;
+		return up.close();
+	});
+	surge.reset();
+	surge.route = url => url.replace("https://token.sensenova.cn", up.url);
+	const { json } = await trigger({ args: { Provider: "sensenova", SenseNovaKey: "sk-sn-1234567890", SenseNovaModel: "sensenova-6.9-flash" } });
+	assert.equal(json.content, "商汤科技是一家 AI 公司。");
+
+	const [req] = up.requests;
+	assert.equal(req.url, "/v1/chat/completions");
+	assert.equal(req.headers.authorization, "Bearer sk-sn-1234567890");
+	assert.equal(req.body.model, "sensenova-6.9-flash");
+	assert.deepEqual(req.body.thinking, { type: "disabled" });
+	assert.ok(!("tools" in req.body), "没配画图就不带工具");
+});
+
 test("中转（OpenAI 格式）：请求正确、回答被包成 Siri 事件、状态被记录", async t => {
 	const up = await startUpstream((_, res) => reply(res, openaiReply("你好，世界！")));
 	t.after(() => up.close());

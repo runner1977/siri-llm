@@ -36,6 +36,24 @@ test("buildRequest（OpenAI 格式）：地址、请求头、没有图片时用�
 	});
 });
 
+test("buildRequest（SenseNova）：走 /chat/completions，Kimi 用 max_completion_tokens，默认关思考；平台没有联网工具", () => {
+	const cfg = resolveConfig({ Provider: "sensenova", SenseNovaKey: "sk-sn", SenseNovaModel: "kimi-k3", MaxTokens: "120", WebSearch: "1" });
+	const req = buildRequest(cfg, "s", [text("你好")]);
+	assert.equal(req.url, "https://token.sensenova.cn/v1/chat/completions");
+	assert.equal(req.headers.Authorization, "Bearer sk-sn");
+	const body = JSON.parse(req.body);
+	assert.deepEqual([body.model, body.max_completion_tokens, body.max_tokens, body.stream], ["kimi-k3", 120, undefined, false]);
+	assert.deepEqual(body.thinking, { type: "disabled" });
+	assert.equal(body.tools, undefined, "SenseNova 没有联网搜索接口");
+	assert.equal(cfg.serverTools, undefined);
+
+	const ds = JSON.parse(buildRequest(resolveConfig({ Provider: "sensenova", SenseNovaKey: "k", SenseNovaModel: "deepseek-flash", MaxTokens: "120" }), "s", [text("hi")]).body);
+	assert.equal(ds.max_tokens, 120, "其余型号用 max_tokens");
+
+	const visionReq = buildRequest(cfg, "s", [{ role: "user", parts: [image, { type: "text", text: "这是什么" }] }]);
+	assert.deepEqual(JSON.parse(visionReq.body).messages[1].content[0], { type: "image_url", image_url: { url: "data:image/jpeg;base64,QUJD" } }, "Kimi K3 只收 Base64，脚本发的就是 Data URL");
+});
+
 test("buildRequest（OpenAI / Responses / Gemini 格式）：有图片、回答长度字段与本地 image_ref 过滤", () => {
 	const deepseek = resolveConfig({ Provider: "deepseek", DeepSeekKey: "k", MaxTokens: "300" });
 	const grok = resolveConfig({ GrokKey: "k", MaxTokens: "300" });

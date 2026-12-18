@@ -38,7 +38,7 @@ export function resolveServerTools({ provider, format, model }) {
  * - body：对话请求里固定带的额外参数，参数是模型名，返回 {} 表示不带
  * - serverTools：服务商自己执行的工具（联网搜索之类），参数是模型名，返回要放进 tools 的数组；用户打开 WebSearch 才会带上
  * - site：响应里 continue_url 指向的网页（继续对话的入口）
- * - maxTokensField：设置「最多生成多少 token」时用的字段名，默认 max_tokens
+ * - maxTokensField：设置「最多生成多少 token」时用的字段名，默认 max_tokens；也可以是按模型名返回字段名的函数
  * - image：这家有画图接口，一般是 OpenAI 风格的 /images/generations（Gemini 例外，走原生接口，见 image.mjs）。
  *   model 是默认模型名，body(model) 返回各家需要额外带的参数。画图和对话共用同一家的密钥
  * - thirdParty：第三方中转（不是官方服务）。Claude 格式时认证头两种都带，见 llm.mjs 的 authHeaders
@@ -98,6 +98,26 @@ export const PROVIDERS = {
 		serverTools: model => (/^deepseek-flash$/i.test(model) ? DEEPSEEK_WEB_TOOLS : []),
 		site: "https://chat.deepseek.com",
 	},
+	sensenova: {
+		label: "SenseNova",
+		arg: "SenseNova",
+		format: "openai",
+		baseURL: "https://token.sensenova.cn/v1",
+		// 文档推荐日常任务用轻量的 flash-lite；6.9-flash、deepseek-flash、kimi-k3、glm-5.3 都可以直接填在模型名里
+		model: "sensenova-6.8-flash-lite",
+		vision: true,
+		// GLM-5.3 只收文字，别的型号都能看图（Kimi K3 只收 Base64，脚本发的就是 Data URL）
+		textOnly: /^glm-/i,
+		// 所有型号默认开思考（Kimi K3 和 GLM-5.3 默认 max），非流式下很容易超过 Siri 的等待时间；
+		// 前四个型号可以关掉，GLM-5.3 关不了，只能把强度降到 low
+		body: model => (/^glm-/i.test(model) ? { reasoning_effort: "low" } : { thinking: { type: "disabled" } }),
+		// Kimi K3 的长度字段是 max_completion_tokens，其余是 max_tokens
+		maxTokensField: model => (/^kimi-/i.test(model) ? "max_completion_tokens" : "max_tokens"),
+		// 平台没有提供联网搜索接口（Responses 兼容端点也明确不支持 web_search），打开 WebSearch 也不生效
+		site: "https://platform.sensenova.cn",
+		// 图片创作和编辑是独立接口：/images/generations 和 JSON 版的 /images/edits；JPEG 小一些，也去掉官方水印
+		image: { model: "sensenova-u1.6-lite", body: () => ({ output_format: "jpeg", watermark: false }) },
+	},
 	// 地址、格式、模型名都由用户在模块参数里填
 	relay: { label: "中转", arg: "Relay", format: "openai", baseURL: "", model: "", vision: true, site: "", image: { model: "" }, thirdParty: true },
 };
@@ -106,7 +126,7 @@ export const PROVIDERS = {
 export const DEFAULT_PROVIDER = "grok";
 
 /** 常见的别名 */
-const ALIASES = { xai: "grok", anthropic: "claude", gpt: "openai", chatgpt: "openai", google: "gemini", custom: "relay", 中转: "relay" };
+const ALIASES = { xai: "grok", anthropic: "claude", gpt: "openai", chatgpt: "openai", google: "gemini", sensetime: "sensenova", custom: "relay", 中转: "relay" };
 
 /**
  * 把用户填的服务商名字规范成内置名称，或者 custom:<编号>（自定义服务商，在不在由 resolveConfig 再查）。

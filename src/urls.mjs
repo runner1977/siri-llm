@@ -35,6 +35,13 @@ export const isOpenAIURL = isHost("api.openai.com");
 export const isXAIURL = isHost("api.x.ai");
 
 /**
+ * 这个地址是不是 SenseNova（商汤日日新）的接口（改图走 JSON 版的 /images/edits，字段名和 OpenAI 一样）。
+ * @param {string} url 服务商地址
+ * @returns {boolean} 是 token.sensenova.cn 就返回 true
+ */
+export const isSenseNovaURL = isHost("token.sensenova.cn");
+
+/**
  * 规范中转地址：必须以 http(s):// 开头；只写了域名时自动补 /v1。
  * @param {string} raw 用户填写的地址
  * @returns {string} 规范后的地址；不合法时返回空字符串

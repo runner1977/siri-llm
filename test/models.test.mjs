@@ -110,11 +110,11 @@ test("listModels：上游报错、连不上，都抛出能直接给用户看的�
 	await assert.rejects(listModels({ format: "openai", provider: "relay", baseURL: "http://127.0.0.1:1/v1", key: "k" }), error => error instanceof UpstreamError && /^连不上模型服务：/.test(error.message));
 });
 
-test("isChatModel：画图模型（含 Nano Banana 和 Gemini 的 -image 系列）不算对话模型，对话的 Gemini 照常", () => {
-	for (const id of ["gemini-nano-banana-3", "gemini-nano-banana-2.1", "nano-banana-pro-preview", "gemini-3.1-flash-image", "gemini-3.1-flash-lite-image", "gemini-3-pro-image-preview", "gemini-2.5-flash-image", "gpt-image-2.6-flare", "grok-imagine-image-2.0", "imagen-4.0-generate-001"]) {
+test("isChatModel：画图模型（含 Nano Banana、Gemini 的 -image 系列和 SenseNova 的 U 系列）不算对话模型，对话的 Gemini 照常", () => {
+	for (const id of ["gemini-nano-banana-3", "gemini-nano-banana-2.1", "nano-banana-pro-preview", "gemini-3.1-flash-image", "gemini-3.1-flash-lite-image", "gemini-3-pro-image-preview", "gemini-2.5-flash-image", "gpt-image-2.6-flare", "grok-imagine-image-2.0", "imagen-4.0-generate-001", "sensenova-u1.6-lite"]) {
 		assert.equal(isChatModel(id), false, id);
 	}
-	for (const id of ["gemini-3.5-flash-lite", "gemini-4-hydrogen", "gemini-3.1-pro", "gpt-6-luna", "gpt-6.2-sol", "grok-4.7", "claude-sonnet-5-5", "deepseek-flash", "deepseek-v4-pro"]) assert.equal(isChatModel(id), true, id);
+	for (const id of ["gemini-3.5-flash-lite", "gemini-4-hydrogen", "gemini-3.1-pro", "gpt-6-luna", "gpt-6.2-sol", "grok-4.7", "claude-sonnet-5-5", "deepseek-flash", "deepseek-v4-pro", "sensenova-6.9-flash", "sensenova-6.8-flash-lite", "kimi-k3", "glm-5.3"]) assert.equal(isChatModel(id), true, id);
 });
 
 test("parseModelsWithMeta：一并提取 Claude capabilities.effort 与 Gemini thinking 布尔元数据", () => {

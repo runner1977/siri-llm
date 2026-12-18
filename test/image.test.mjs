@@ -332,7 +332,7 @@ test("sourceImages：只取最近一条带照片的消息且上限 4 张", () =>
 	assert.deepEqual(sourceImages(evicted), [{ mime: "image/jpeg", data: "DATA9" }]);
 });
 
-test("buildImageRequest（改图）：Gemini 带 inlineData，OpenAI / Grok 走 JSON 版 /images/edits，普通中转直接报错", () => {
+test("buildImageRequest（改图）：Gemini 带 inlineData，OpenAI / Grok / SenseNova 走 JSON 版 /images/edits，普通中转直接报错", () => {
 	const photo1 = { mime: "image/jpeg", data: "QUJD" };
 	const photo2 = { mime: "image/png", data: "REVG" };
 
@@ -370,17 +370,28 @@ test("buildImageRequest（改图）：Gemini 带 inlineData，OpenAI / Grok 走 
 	]);
 	assert.ok(!("image" in JSON.parse(grokMany.body)));
 
-	for (const baseURL of ["https://relay.example.com/v1", "https://api.openai.com.evil.test/v1", "https://api.x.ai.evil.test/v1", "http://api.openai.com/v1"]) {
+	const sense = buildImageRequest({ baseURL: "https://token.sensenova.cn/v1", key: "sk-sn", model: "sensenova-u1.6-lite", extra: { output_format: "jpeg", watermark: false } }, "换成冰川背景", [photo1, photo2]);
+	assert.equal(sense.url, "https://token.sensenova.cn/v1/images/edits");
+	assert.equal(sense.headers.Authorization, "Bearer sk-sn");
+	assert.deepEqual(JSON.parse(sense.body), {
+		model: "sensenova-u1.6-lite",
+		prompt: "换成冰川背景",
+		images: [{ image_url: "data:image/jpeg;base64,QUJD" }, { image_url: "data:image/png;base64,REVG" }],
+		output_format: "jpeg",
+		watermark: false,
+	});
+
+	for (const baseURL of ["https://relay.example.com/v1", "https://api.openai.com.evil.test/v1", "https://api.x.ai.evil.test/v1", "https://token.sensenova.cn.evil.test/v1", "http://api.openai.com/v1"]) {
 		assert.throws(() => buildImageRequest(imageCfg(baseURL), "edit", [photo1]), /当前绘图服务商不支持改图/, baseURL);
 	}
 });
 
-test("canEditImages：只有 Gemini、ChatGPT、Grok 的官方地址能改图，和 buildImageRequest 的分支一致", () => {
+test("canEditImages：只有 Gemini、ChatGPT、Grok、SenseNova 的官方地址能改图，和 buildImageRequest 的分支一致", () => {
 	const photo = { mime: "image/jpeg", data: "QUJD" };
-	const urls = [`${GOOGLE}/v1beta`, "https://api.openai.com/v1", "https://api.x.ai/v1", "https://relay.example.com/v1", "https://api.openai.com.evil.test/v1", "http://api.openai.com/v1"];
+	const urls = [`${GOOGLE}/v1beta`, "https://api.openai.com/v1", "https://api.x.ai/v1", "https://token.sensenova.cn/v1", "https://relay.example.com/v1", "https://api.openai.com.evil.test/v1", "https://token.sensenova.cn.evil.test/v1", "http://api.openai.com/v1"];
 	assert.deepEqual(
 		urls.map(baseURL => canEditImages({ baseURL })),
-		[true, true, true, false, false, false],
+		[true, true, true, true, false, false, false, false],
 	);
 	for (const baseURL of urls) {
 		const build = () => buildImageRequest(imageCfg(baseURL), "edit", [photo]);

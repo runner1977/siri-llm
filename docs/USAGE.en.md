@@ -4,7 +4,7 @@
 
 For Surge, Loon, Quantumult X, Stash, and Shadowrocket: replace Siri's general Q&A and image generation (normally sent to Qwen) with your own LLM. **No server required.**
 
-Supports Grok, Claude, GPT, Gemini, DeepSeek, and any OpenAI-compatible or Claude-format relay. You can also add any number of [custom providers](#custom-providers) in the settings panel (OpenAI-compatible, OpenAI Responses, Claude format, Azure OpenAI; common services include templates, so you do not need to look up endpoints). API keys and model names can be set in module arguments, or changed and tested in the [settings panel](#settings-panel) opened in a mobile browser; check the Surge panel for status. The script is based on [util](https://github.com/NSNanoCat/util) (`fetch` / `done` / `Storage` / `Console` / `time`).
+Supports Grok, Claude, GPT, Gemini, DeepSeek, SenseNova, and any OpenAI-compatible or Claude-format relay. You can also add any number of [custom providers](#custom-providers) in the settings panel (OpenAI-compatible, OpenAI Responses, Claude format, Azure OpenAI; common services include templates, so you do not need to look up endpoints). API keys and model names can be set in module arguments, or changed and tested in the [settings panel](#settings-panel) opened in a mobile browser; check the Surge panel for status. The script is based on [util](https://github.com/NSNanoCat/util) (`fetch` / `done` / `Storage` / `Console` / `time`).
 
 ## How It Works
 
@@ -82,16 +82,17 @@ These arguments can also be changed in the [settings panel](#settings-panel); it
 
 | Argument | Description |
 | --- | --- |
-| `Provider` | Which provider to use: `grok` / `claude` / `openai` / `gemini` / `deepseek` / `relay` |
+| `Provider` | Which provider to use: `grok` / `claude` / `openai` / `gemini` / `deepseek` / `sensenova` / `relay` |
 | `GrokKey`, `GrokModel` | Grok API key and model name |
 | `ClaudeKey`, `ClaudeModel` | Claude API key and model name |
 | `OpenAIKey`, `OpenAIModel` | GPT API key and model name |
 | `GeminiKey`, `GeminiModel` | Gemini API key and model name |
 | `DeepSeekKey`, `DeepSeekModel` | DeepSeek API key and model name |
+| `SenseNovaKey`, `SenseNovaModel` | SenseNova API key and model name (one key covers all six models, see [SenseNova](#sensenova)) |
 | `RelayURL`, `RelayKey`, `RelayModel`, `RelayFormat` | General relay: URL, key, model name, and format (`openai`, `responses`, or `anthropic`) |
 | `ThinkingLevel` | Chat thinking intensity: leave empty for the built-in auto strategy; accepts model-specific levels or custom text (the settings panel dynamically switches between dropdown options and a free-text input per selected model) |
-| `WebSearch` | Web search: `0` (off) by default; set to `1` to enable. Supports built-in Grok / Claude / ChatGPT / Gemini / DeepSeek (`deepseek-flash`), plus Responses and Claude format relays/custom providers, for Siri conversation and Visual Intelligence; see [Web Search](#web-search) |
-| `ImageProvider`, `ImageModel`, `ImageThinkingLevel` | Image provider (`grok` / `openai` / `gemini` / `relay`; leave empty to disable image generation), model name, and image thinking intensity (leave empty for auto; Gemini Nano Banana defaults to `minimal`) |
+| `WebSearch` | Web search: `0` (off) by default; set to `1` to enable. Supports built-in Grok / Claude / ChatGPT / Gemini / DeepSeek (`deepseek-flash`), plus Responses and Claude format relays/custom providers, for Siri conversation and Visual Intelligence; see [Web Search](#web-search). SenseNova has no search API, so it has no effect there |
+| `ImageProvider`, `ImageModel`, `ImageThinkingLevel` | Image provider (`grok` / `openai` / `gemini` / `sensenova` / `relay`; leave empty to disable image generation), model name, and image thinking intensity (leave empty for auto; Gemini Nano Banana defaults to `minimal`) |
 | `SystemPrompt` | System prompt; leave empty for the built-in one |
 | `ComposePrompt` | Prompt for Compose (Writing Tools "Compose"); leave empty for the built-in one |
 | `VisionPrompt` | Prompt for Visual Intelligence (camera recognition); leave empty for the built-in one |
@@ -104,11 +105,30 @@ These arguments can also be changed in the [settings panel](#settings-panel); it
 
 - **The API key must be a developer-platform API key.** Web subscription logins for Claude or ChatGPT do not work.
 - Default model names are only references; change them to names your account can use.
-- Four built-in presets add a default thinking parameter to conversation requests when `ThinkingLevel` is left empty (and can be overridden per model via "Thinking intensity" in the settings panel): Grok (via the Responses API) `grok-4.3` through `grok-4.7` default to `reasoning: {"effort": "low"}` (the default strength takes ten-plus seconds or longer); Gemini 3 / 4 non-`lite` models (such as `gemini-4-neon`) default to `generationConfig.thinkingConfig.thinkingLevel: "LOW"` (default `HIGH` / `MEDIUM` often exceeds Siri and Visual Intelligence non-streaming timeouts; `flash-lite` keeps its default `minimal`); DeepSeek defaults to `thinking: {"type": "disabled"}` (thinking is on by default, and requests with tools must return all historical thinking content or they get a 400; turning it off behaves like the original `deepseek-chat`); ChatGPT's default model `gpt-6-luna` defaults to `reasoning: {"effort": "low"}` (the official default `medium` is slow without streaming; pick a level under "Thinking intensity" for deeper reasoning), and other models such as `gpt-6.2-sol` send nothing. For any other parameters, use a custom provider's "Extra request body arguments".
+- Five built-in presets add a default thinking parameter to conversation requests when `ThinkingLevel` is left empty (and can be overridden per model via "Thinking intensity" in the settings panel): Grok (via the Responses API) `grok-4.3` through `grok-4.7` default to `reasoning: {"effort": "low"}` (the default strength takes ten-plus seconds or longer); Gemini 3 / 4 non-`lite` models (such as `gemini-4-neon`) default to `generationConfig.thinkingConfig.thinkingLevel: "LOW"` (default `HIGH` / `MEDIUM` often exceeds Siri and Visual Intelligence non-streaming timeouts; `flash-lite` keeps its default `minimal`); DeepSeek defaults to `thinking: {"type": "disabled"}` (thinking is on by default, and requests with tools must return all historical thinking content or they get a 400; turning it off behaves like the original `deepseek-chat`); SenseNova defaults to `thinking: {"type": "disabled"}` (thinking is on by default too, and Kimi K3 / GLM-5.3 default to `max`; GLM-5.3 cannot disable thinking, so it defaults to `reasoning_effort: "low"` instead); ChatGPT's default model `gpt-6-luna` defaults to `reasoning: {"effort": "low"}` (the official default `medium` is slow without streaming; pick a level under "Thinking intensity" for deeper reasoning), and other models such as `gpt-6.2-sol` send nothing. For any other parameters, use a custom provider's "Extra request body arguments".
 - Do not use English double quotes in module argument text. Characters such as `& = % +` are safe. (Writing system prompts in the settings panel has no such restriction.)
 - Relay URLs should end at `/v1`; if only a domain is given, `/v1` is appended automatically. A complete endpoint URL also works.
 - If the relay is self-hosted and does not need a key, `RelayKey` can be empty.
 - To use services beyond the built-ins, or several relays at once, add [custom providers](#custom-providers) in the settings panel. They exist only in the panel and have no corresponding module arguments.
+
+### SenseNova
+
+`sensenova` uses SenseNova's OpenAI-compatible API (`https://token.sensenova.cn/v1`). All six models share one `SenseNovaKey`; set `SenseNovaModel` to any of these:
+
+| Model | Model ID | Chat | Vision | Thinking levels | Notes |
+| --- | --- | --- | --- | --- | --- |
+| SenseNova 6.9 Flash | `sensenova-6.9-flash` | Yes | Yes | none / low / high / max | Flagship, for complex tasks |
+| SenseNova 6.8 Flash Lite | `sensenova-6.8-flash-lite` | Yes | Yes | none / low / medium / high / max | Default, fast enough for daily use |
+| DeepSeek V4.1 Flash | `deepseek-flash` | Yes | Yes | none / low / high / max | DeepSeek on this platform (not the built-in `deepseek` endpoint) |
+| GLM-5.3 | `glm-5.3` | Yes | No | low / high / max | Thinking is always on and cannot be disabled |
+| Kimi K3 | `kimi-k3` | Yes | Yes (Base64 only) | none / low / medium / high / max | Uses `max_completion_tokens` as the length field |
+| SenseNova U1.6 Lite | `sensenova-u1.6-lite` | No (image model) | — | — | Image generation and editing |
+
+- **Image generation**: set `ImageProvider` to `sensenova`; leaving `ImageModel` empty uses `sensenova-u1.6-lite`. Text-to-image goes to `/images/generations`, and editing with reference photos goes to the JSON variant of `/images/edits` (up to 4 photos, like Gemini / ChatGPT / Grok). JPEG is requested by default and the official watermark is turned off; leave `size` empty to let the API decide.
+- **Thinking is disabled by default** (GLM-5.3 cannot disable it, so it drops to `low`): these models think by default (Kimi K3 and GLM-5.3 default to `max`), which easily exceeds `Timeout` without streaming. Pick a level under "Thinking intensity" or set `ThinkingLevel` for deeper reasoning.
+- **No web search**: the platform has no search API, and its Responses-compatible endpoint explicitly does not support `web_search`, so `WebSearch` has no effect.
+- **No balance API**: the account name only shows the model name; the balance row is not shown.
+- The platform also offers Anthropic Messages (`/v1/messages`) and OpenAI Responses (`/v1/responses`) compatible endpoints, but they do not do more than the Chat API (no web search, only some models), so the script always uses `/chat/completions`. To use them, add a [custom provider](#custom-providers) with the Claude or OpenAI Responses format and the address `https://token.sensenova.cn/v1`.
 
 ### Providers Not Preset by the Module: Use `relay`
 
@@ -184,10 +204,11 @@ Only enabled when `ImageProvider` is set. Flow:
 | `grok` | `grok-imagine-image-2.0` | `GrokKey` |
 | `openai` | `gpt-image-2.6-flare` (automatically requests JPEG for smaller size) | `OpenAIKey` |
 | `gemini` | `gemini-nano-banana-3` | `GeminiKey` |
+| `sensenova` | `sensenova-u1.6-lite` (automatically requests JPEG and no official watermark) | `SenseNovaKey` |
 | `relay` | Must set `ImageModel` | `RelayKey`; URL uses `RelayURL` |
 
 - Gemini image generation uses native `:generateContent` and requires a paid key. The Imagen series has been discontinued; setting it shows a message directly.
-- Iterative image editing (img2img, background swap, style transfer): when photos are attached in Siri (or in a follow-up of a photo or image-generation session) and the user asks to edit them, up to 4 photos from the latest photo message—or the previously generated local image—are sent to the image API. Supported on **Gemini** (native `:generateContent` with `inlineData`), **ChatGPT** (`api.openai.com` JSON `/images/edits`), and **Grok** (`api.x.ai` JSON `/images/edits`); relays cannot edit: an edit request gets a clear error message, while a question that only has photos attached is still drawn from the text as before.
+- Iterative image editing (img2img, background swap, style transfer): when photos are attached in Siri (or in a follow-up of a photo or image-generation session) and the user asks to edit them, up to 4 photos from the latest photo message—or the previously generated local image—are sent to the image API. Supported on **Gemini** (native `:generateContent` with `inlineData`), **ChatGPT** (`api.openai.com` JSON `/images/edits`), **Grok** (`api.x.ai` JSON `/images/edits`), and **SenseNova** (`token.sensenova.cn` JSON `/images/edits`); relays cannot edit: an edit request gets a clear error message, while a question that only has photos attached is still drawn from the text as before.
 - If a custom provider or relay URL is `generativelanguage.googleapis.com`, image generation also uses Gemini's native API; other URLs use OpenAI-style `/images/generations` (models starting with `gpt-image` automatically request JPEG to avoid large images exceeding local storage limits; if the upstream rejects the parameter with 400, the module retries once without it).
 - The conversation model must support tool calling (official APIs of these providers do; for relays it depends on the model behind them). If unsupported, the script removes tools and tries again; then it can only chat, not generate images.
 - Built-in ChatGPT uses the OpenAI Responses API directly, so models such as `gpt-6-luna` and `gpt-6.2-sol` can use image generation and web search directly; when using `gpt-6.2-sol` through a relay or custom provider, choose OpenAI Responses format.
@@ -210,6 +231,7 @@ Off by default. Set `WebSearch` to `1`, or turn on "Web search" on the "Model" p
   - **Native Gemini format** (built-in Gemini via `:generateContent`): automatically includes `{"google_search": {}}`, with the model automatically switching between web search and image generation.
   - **Claude format** (built-in Claude, relay set to `anthropic`, or a custom provider set to Claude format): automatically includes `web_search_20250305`. Claude models can use both in one request; if Gemini is called in Claude format through a compatible relay (mapped to Google Search), the model automatically switches between web search and image generation.
   - **DeepSeek's `deepseek-flash`**: includes the two tools `deepseek_web_search` and `deepseek_read_url`, with thinking disabled, with the model automatically switching between web search and image generation (see [Known Limitations](#known-limitations) for upstream details).
+- **SenseNova does not provide a web search API** (its Responses-compatible endpoint explicitly does not support `web_search`), so `WebSearch` has no effect there.
 - Source cards are appended below the answer. The module converts each provider's citations (`message.annotations`, Responses `annotations`, xAI top-level `citations`, Gemini `groundingMetadata.groundingChunks`, Anthropic `citations`, and `web_search_tool_result`) into Qwen's `url_citation`: duplicate URLs are kept once, only http(s) links are accepted, up to 20 entries.
 - Used for Siri conversation, Visual Intelligence (and panel tests); Writing Tools does not search.
 - When the upstream rejects tools, the module drops them step by step and retries: if both web search and image generation are on, it first drops only web search (image generation stays; that answer is not web-searched), and only drops everything if still rejected (chat only). This also handles admins disabling web search on Claude, with an explanation in the log.
@@ -249,7 +271,7 @@ If the name is too long, the settings page may truncate it; shorten `AccountText
 The camera's "Visual Intelligence" (point at something and ask what it is) also uses Qwen. It sends to the same address as Siri, with User-Agent `VisualIntelligence` and `response_configuration_group_id` = `siri.visualIntelligenceCamera`; the user message contains only a photo, no text. It expects the same JSON as Siri conversation (`content`, `suggestions`, `summary`).
 
 - **Prompt**: if the model can see images, it uses Visual Intelligence's own prompt (built-in: first say what is mainly in the image, read and translate visible text into Chinese, concise, no small talk, say so if unclear). To change it, use `VisionPrompt` or "Visual Intelligence prompt" in the settings panel. No image generation; when [Web Search](#web-search) is enabled and supported, it searches the web and attaches source cards, falling back to plain vision if upstream rejects tools.
-- **Model must support vision**: Grok, Claude, GPT, Gemini, DeepSeek, and relays are assumed to support vision by default. The exception is DeepSeek `deepseek-v4-pro`: official docs say it does not support images, so it is treated as no-vision (`deepseek-flash` works).
+- **Model must support vision**: Grok, Claude, GPT, Gemini, DeepSeek, SenseNova, and relays are assumed to support vision by default. DeepSeek `deepseek-v4-pro` is the exception: official docs say it does not support images, so it is treated as no-vision (`deepseek-flash` works). SenseNova `glm-5.3` is text-only as well; the other SenseNova models can see images.
 - **If the model cannot see images**, it is not called (it would only make things up); the answer explains this and gives two options: switch to a model that supports vision, or disable Visual Intelligence in "Takeover" so it goes to Qwen.
 - **Follow-up**: a follow-up request contains only the new sentence; the photo is included from stored history, see [Follow-up Questions](#follow-up-questions).
 - `summary` (title) takes the first sentence of the answer, strips Markdown, and is capped at 20 characters.
@@ -397,6 +419,6 @@ The built-in system prompt also asks the model not to use emoji in answers. To c
 - **Settings panel features have been used on a real Loon device and work** (not yet tested on Surge); the new UI (themes, top-bar color, dynamic background power use) has not yet been checked on a real device. The panel page has been checked in a desktop browser at phone size and wide size, light and dark; the complete frontend/backend flow (including bundled scripts) has automated tests.
 - **Real follow-up responses have not been captured.** Request format was captured; the response is modeled on the first-answer format with `session.created` removed—Qwen's server does not recognize the module's session IDs, so its real follow-up response cannot be captured. This approach was tested by [@Rabbit-Spec](https://github.com/Rabbit-Spec) on iOS and Mac.
 - **`continue_url`** points to the selected provider's web page; tapping "Continue conversation" opens that page without carrying the conversation.
-- Default names of image models and DeepSeek's balance API follow docs and have not been verified with real keys. Default names and vision capabilities of chat models were checked against official docs in December 2026, likewise without real keys.
+- Default names of image models and DeepSeek's balance API follow docs and have not been verified with real keys. Default names and vision capabilities of chat models were checked against official docs in December 2026 (SenseNova's six models against <https://platform.sensenova.cn/docs>), likewise without real keys.
 
 When `LogLevel` is `DEBUG`, logs show the Siri request structure (long text is folded), useful for comparing new formats. Keys never appear in logs.
